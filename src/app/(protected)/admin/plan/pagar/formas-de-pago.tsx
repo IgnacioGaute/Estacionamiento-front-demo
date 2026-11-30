@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import type { LucideIcon } from 'lucide-react';
 import {
   ArrowRight,
+  ArrowRightLeft,
   CheckCircle2,
   Clock,
   CreditCard,
@@ -26,7 +27,8 @@ import {
   verificarQrAction,
 } from '@/actions/suscripciones/suscripciones.action';
 import { fechaLarga, pesos } from '@/components/plataforma/cuenta';
-import type { QrDelPlan, ResumenCuenta } from '@/types/suscripcion.type';
+import type { QrDelPlan, ResumenCuenta, TransferenciaDelPlan } from '@/types/suscripcion.type';
+import { PagarPorTransferencia } from './pagar-por-transferencia';
 import { QRCodeSVG } from 'qrcode.react';
 import { FormularioTarjeta } from './formulario-tarjeta';
 import { tinte } from '@/lib/utils';
@@ -63,6 +65,7 @@ export function FormasDePago({
   email,
   clavePublica,
   qr,
+  transferencia = null,
 }: {
   cuenta: ResumenCuenta;
   // Lo que se paga ahora: lo pendiente o, si está al día, el mes que viene.
@@ -75,6 +78,9 @@ export function FormasDePago({
   clavePublica: string | null;
   // La plataforma tiene su caja de MercadoPago: se puede pagar con QR desde cualquier banco.
   qr: boolean;
+  // Transferencia al alias de la plataforma, que se acredita sola (null si no se ofrece), con el
+  // pedido que haya abierto.
+  transferencia?: TransferenciaDelPlan | null;
 }) {
   const debitoActivo = cuenta.debito?.estado === 'authorized';
   // El débito cobra siempre lo mismo el día 1: se activa después del primer pago, que es
@@ -82,7 +88,11 @@ export function FormasDePago({
   const sinPrimerPago = !cuenta.pagadoHasta && !debitoActivo;
   // Con el débito activo, algo vencido o sin el primer pago queda una sola opción: pagar una vez.
   const soloPagar = debe || debitoActivo || sinPrimerPago;
-  const [metodo, setMetodo] = useState<'debito' | 'unaVez' | 'qr'>(soloPagar ? 'unaVez' : 'debito');
+  // Con una transferencia esperando o en revisión, se abre esa: es lo que eligió la última vez.
+  const transferenciaAbierta = transferencia?.estado === 'ESPERANDO' || transferencia?.estado === 'REVISION';
+  const [metodo, setMetodo] = useState<'debito' | 'unaVez' | 'qr' | 'transferencia'>(
+    transferenciaAbierta ? 'transferencia' : soloPagar ? 'unaVez' : 'debito',
+  );
   // Con débito activo y nada vencido no hace falta pagar a mano: se cobra solo.
   const ofrecerPago = importe > 0 && (debe || !debitoActivo);
 
@@ -120,9 +130,21 @@ export function FormasDePago({
         </Opcion>
       )}
 
+      {ofrecerPago && transferencia && (
+        <Opcion
+          activa={metodo === 'transferencia'}
+          onElegir={() => setMetodo('transferencia')}
+          titulo="Transferencia al alias"
+          descripcion="Desde la app de tu banco o billetera. Se acredita sola, sin mandar comprobante."
+          Icono={ArrowRightLeft}
+        >
+          <PagarPorTransferencia inicial={transferencia} importe={importe} />
+        </Opcion>
+      )}
+
       {ofrecerPago && (
         <Opcion
-          activa={metodo === 'unaVez' || (soloPagar && metodo !== 'qr')}
+          activa={metodo === 'unaVez' || (soloPagar && metodo !== 'qr' && metodo !== 'transferencia')}
           onElegir={() => setMetodo('unaVez')}
           titulo="Pagar una vez con MercadoPago"
           descripcion="Con tarjeta, dinero en tu cuenta o en efectivo en un local."

@@ -6,6 +6,7 @@ import {
   DireccionCajaQr,
   EstadoQrDelPlan,
   QrDelPlan,
+  TransferenciaDelPlan,
   MedioPagoSaas,
   MiPlan,
   PagoPlataforma,
@@ -150,6 +151,14 @@ export type DatosPago = {
 export const registrarPago = (empresaId: string, datos: DatosPago) =>
   pedir<DetalleSuscripcion>(deEmpresa(empresaId, '/pagos'), 'No se pudo registrar el pago.', enviar('POST', datos));
 
+// Un pedido de transferencia al alias en revisión cuya transferencia no era de esta empresa.
+export const descartarTransferencia = (empresaId: string) =>
+  pedir<DetalleSuscripcion>(
+    deEmpresa(empresaId, '/transferencia'),
+    'No se pudo descartar la transferencia.',
+    enviar('DELETE'),
+  );
+
 export const anularPago = (empresaId: string, facturaId: string, motivo: string) =>
   pedir<DetalleSuscripcion>(
     deEmpresa(empresaId, `/pagos/${facturaId}/anular`),
@@ -183,6 +192,21 @@ export const pagarConQr = () =>
 
 export const verificarQr = (ordenId: string) =>
   pedir<EstadoQrDelPlan>(`/mi-plan/qr/${encodeURIComponent(ordenId)}`, 'No pudimos revisar el pago con QR.');
+
+// Pagar por transferencia al alias: pedirla (importe con centavos propios), revisar si ya entró y
+// elegir otra forma de pago.
+export const pedirTransferencia = () =>
+  pedir<TransferenciaDelPlan>('/mi-plan/transferencia', 'No pudimos preparar la transferencia.', enviar('POST'));
+
+export const verificarTransferencia = () =>
+  pedir<TransferenciaDelPlan>(
+    '/mi-plan/transferencia/verificar',
+    'No pudimos revisar si llegó la transferencia.',
+    enviar('POST'),
+  );
+
+export const cancelarTransferencia = () =>
+  pedir<TransferenciaDelPlan>('/mi-plan/transferencia', 'No pudimos cancelar la transferencia.', enviar('DELETE'));
 
 // ─── QR del plan en la cuenta de la plataforma (super admin) ───────────────
 

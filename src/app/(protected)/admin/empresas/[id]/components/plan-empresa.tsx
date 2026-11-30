@@ -49,6 +49,7 @@ import {
   activarCuentaAction,
   anularPagoAction,
   asignarPlanAction,
+  descartarTransferenciaAction,
   darDiasDeGraciaAction,
   darDiasExtraAction,
   editarSuscripcionAction,
@@ -174,6 +175,16 @@ export function PlanDeEmpresa({
     <div className="space-y-5">
       <EstadoDeCuenta cuenta={cuenta} sinPlan={detalle.playas.filter((p) => !p.plan).length} accion={setAccion} />
 
+      {(detalle.transferencia || !!detalle.transferenciasSinPedido?.length) && (
+        <TransferenciaPedida
+          empresaId={empresa.id}
+          pedido={detalle.transferencia ?? null}
+          sinPedido={detalle.transferenciasSinPedido ?? []}
+          accion={setAccion}
+          aplicar={aplicar}
+        />
+      )}
+
       {/* Las tarjetas de la landing necesitan el ancho entero: el uso y los ajustes van abajo. */}
       <PlanesDePlayas
         empresaId={empresa.id}
@@ -213,6 +224,104 @@ export function PlanDeEmpresa({
         />
       )}
     </div>
+  );
+}
+
+// ─── Transferencia al alias pedida por la empresa ───────────────────────────
+
+// Lo que espera la transferencia al alias. Esperando se acredita sola; en revisión (dos
+// transferencias del mismo importe, o una sin los centavos) hay que mirar en MercadoPago cuál es y
+// registrar el pago a mano, con la operación como referencia.
+const conCentavos = (n: number) => `$${n.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+function TransferenciaPedida({
+  empresaId,
+  pedido,
+  sinPedido,
+  accion,
+  aplicar,
+}: {
+  empresaId: string;
+  pedido: DetalleSuscripcion["transferencia"] | null;
+  sinPedido: NonNullable<DetalleSuscripcion["transferenciasSinPedido"]>;
+  accion: (a: Accion) => void;
+  aplicar: (d: DetalleSuscripcion, aviso: string) => void;
+}) {
+  const [descartando, setDescartando] = useState(false);
+  const descartar = async () => {
+    setDescartando(true);
+    const { data, error } = await descartarTransferenciaAction(empresaId);
+    setDescartando(false);
+    if (data) aplicar(data, "Pedido de transferencia descartado.");
+    else toast.error(error ?? "No se pudo descartar la transferencia.");
+  };
+  return (
+    <div className="space-y-3">
+      {pedido && <PedidoAbierto pedido={pedido} accion={accion} descartar={descartar} descartando={descartando} />}
+      {sinPedido.map((t) => (
+        <section key={`${t.importe}-${t.cerradoEl}`} aria-label="Transferencia sin pedido" className="rounded-2xl border border-gm-aviso/50 bg-gm-aviso/[0.06] p-5">
+          <p className="m-0 text-[15px] font-semibold text-foreground">Entró una transferencia por un pedido ya cerrado</p>
+          <p className="m-0 mt-1 text-sm leading-relaxed text-muted-foreground">
+            Por <span className="font-mono text-foreground">{conCentavos(t.importe)}</span> (operación{t.operaciones.length > 1 ? "es" : ""}{" "}
+            <span className="font-mono text-foreground">{t.operaciones.join(", ")}</span> de MercadoPago), después de que el pedido se cerró
+            {t.motivo === "OTRO_PAGO" ? " porque pagó por otro medio" : t.motivo === "CANCELADA" ? " porque eligió otra forma de pago" : ""}. Puede
+            haber pagado dos veces: revisalo en MercadoPago y devolvelo o registralo como pago del período siguiente.
+          </p>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function PedidoAbierto({
+  pedido,
+  accion,
+  descartar,
+  descartando,
+}: {
+  pedido: NonNullable<DetalleSuscripcion["transferencia"]>;
+  accion: (a: Accion) => void;
+  descartar: () => void;
+  descartando: boolean;
+}) {
+  const importe = conCentavos(pedido.importe);
+  const revision = pedido.estado === "REVISION";
+  return (
+    <section
+      aria-label="Transferencia al alias"
+      className={`flex flex-wrap items-start gap-4 rounded-2xl border p-5 ${revision ? "border-gm-atencion/50 bg-gm-atencion/[0.06]" : "border-gm-line"}`}
+    >
+      <div className="min-w-0 flex-1 space-y-1">
+        <p className="m-0 text-[15px] font-semibold text-foreground">
+          {revision ? "Transferencia para revisar" : "Pidió pagar por transferencia al alias"}
+        </p>
+        <p className="m-0 text-sm leading-relaxed text-muted-foreground">
+          {revision ? (
+            <>
+              Esperaba <span className="font-mono text-foreground">{importe}</span> y llegó otra cosa: {pedido.operaciones.length === 1 ? "la operación" : "las operaciones"}{" "}
+              <span className="font-mono text-foreground">{pedido.operaciones.join(", ")}</span> de MercadoPago. Fijate cuál es y registrá el pago
+              con medio Transferencia y referencia <span className="font-mono text-foreground">mp:</span> más la operación.
+            </>
+          ) : (
+            <>
+              Espera <span className="font-mono text-foreground">{importe}</span> hasta el{" "}
+              {new Date(pedido.vence).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "long" })}. Se acredita sola
+              cuando llega ese importe exacto.
+            </>
+          )}
+        </p>
+      </div>
+      {revision && (
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={() => accion({ tipo: "pago" })}>
+            Registrar pago
+          </Button>
+          <Button type="button" variant="ghost" onClick={descartar} disabled={descartando}>
+            No era de esta empresa
+          </Button>
+        </div>
+      )}
+    </section>
   );
 }
 

@@ -1,7 +1,13 @@
 /** @jest-environment jsdom */
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { FormasDePago } from './formas-de-pago';
-import { pagarConQrAction, verificarQrAction } from '@/actions/suscripciones/suscripciones.action';
+import {
+  cancelarTransferenciaAction,
+  pagarConQrAction,
+  pedirTransferenciaAction,
+  verificarQrAction,
+  verificarTransferenciaAction,
+} from '@/actions/suscripciones/suscripciones.action';
 import type { ResumenCuenta } from '@/types/suscripcion.type';
 
 const refresh = jest.fn();
@@ -15,6 +21,9 @@ jest.mock('@/actions/suscripciones/suscripciones.action', () => ({
   verificarPagosAction: jest.fn(),
   pagarConQrAction: jest.fn(),
   verificarQrAction: jest.fn(),
+  pedirTransferenciaAction: jest.fn(),
+  verificarTransferenciaAction: jest.fn(),
+  cancelarTransferenciaAction: jest.fn(),
 }));
 
 // Una cuenta con un pago vencido: solo se puede pagar una vez (el débito espera).
@@ -53,4 +62,54 @@ test('sin la caja de la plataforma no se ofrece el QR', () => {
   render(<FormasDePago cuenta={cuenta} importe={113} debe email="admin@playa.test" clavePublica={null} qr={false} />);
   expect(screen.queryByRole('button', { name: /Pagar con QR/ })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Pagar una vez con MercadoPago/ })).toBeInTheDocument();
+});
+
+const esperando = {
+  estado: 'ESPERANDO' as const,
+  importe: 113.37,
+  base: 113,
+  desde: '2026-10-18',
+  vence: '2026-10-21T15:00:00.000Z',
+  alias: 'plataforma.estacionamiento',
+  cvu: '0000003100000000000001',
+  titular: 'Plataforma SA',
+};
+
+test('transferencia al alias: muestra el importe exacto con sus centavos y se acredita sola', async () => {
+  jest.mocked(pedirTransferenciaAction).mockResolvedValue({ data: esperando });
+  jest.mocked(verificarTransferenciaAction)
+    .mockResolvedValueOnce({ data: esperando })
+    .mockResolvedValueOnce({ data: { estado: 'PAGADA' } });
+  render(<FormasDePago cuenta={cuenta} importe={113} debe email="admin@playa.test" clavePublica={null} qr={false} transferencia={{ estado: 'SIN_PEDIDO' }} />);
+
+  fireEvent.click(screen.getByRole('button', { name: /Transferencia al alias/ }));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: /Ver los datos para transferir/ })));
+  expect(screen.getByText('plataforma.estacionamiento')).toBeInTheDocument();
+  expect(screen.getByText(',37')).toBeInTheDocument();
+  expect(screen.getByText('Esperando tu transferencia')).toBeInTheDocument();
+
+  await act(async () => { jest.advanceTimersByTime(5000); });
+  expect(screen.getByText('Esperando tu transferencia')).toBeInTheDocument();
+  await act(async () => { jest.advanceTimersByTime(5000); });
+  expect(screen.getByText('¡Listo! Recibimos tu transferencia')).toBeInTheDocument();
+  expect(refresh).toHaveBeenCalled();
+});
+
+test('transferencia: con un pedido abierto se abre esa opción; en revisión no se puede cancelar ni consulta', () => {
+  render(<FormasDePago cuenta={cuenta} importe={113} debe email="admin@playa.test" clavePublica={null} qr={false} transferencia={{ ...esperando, estado: 'REVISION' }} />);
+  expect(screen.getByText('Estamos revisando tu transferencia')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /pagar de otra forma/ })).not.toBeInTheDocument();
+  act(() => { jest.advanceTimersByTime(20000); });
+  expect(verificarTransferenciaAction).not.toHaveBeenCalled();
+});
+
+test('transferencia: «pagar de otra forma» la cancela; sin alias configurado no se ofrece', async () => {
+  jest.mocked(cancelarTransferenciaAction).mockResolvedValue({ data: { estado: 'SIN_PEDIDO' } });
+  const { unmount } = render(<FormasDePago cuenta={cuenta} importe={113} debe email="admin@playa.test" clavePublica={null} qr={false} transferencia={esperando} />);
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: /pagar de otra forma/ })));
+  expect(cancelarTransferenciaAction).toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: /Ver los datos para transferir/ })).toBeInTheDocument();
+  unmount();
+  render(<FormasDePago cuenta={cuenta} importe={113} debe email="admin@playa.test" clavePublica={null} qr={false} />);
+  expect(screen.queryByRole('button', { name: /Transferencia al alias/ })).not.toBeInTheDocument();
 });

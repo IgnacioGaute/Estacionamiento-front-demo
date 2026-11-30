@@ -260,6 +260,7 @@ function Contenido({ plan, email }: { plan: MiPlan; email: string }) {
             email={email}
             clavePublica={plan.mercadoPagoClavePublica}
             qr={PAGO_QR_DEL_PLAN && plan.mercadoPagoQr}
+            transferencia={plan.transferenciaAlias ? (plan.transferencia ?? { estado: 'SIN_PEDIDO' }) : null}
           />
         ) : (
           <section className="flex min-w-0 flex-[3_1_480px] flex-col gap-3.5 rounded-[24px] border border-gm-line bg-gm-surface p-[26px]">

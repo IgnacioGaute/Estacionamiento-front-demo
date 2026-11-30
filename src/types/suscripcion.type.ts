@@ -154,6 +154,19 @@ export type UsoPlaya = {
 export type DetalleSuscripcion = {
   cuenta: ResumenCuenta;
   notas: string | null;
+  // Un pago por transferencia al alias que la empresa pidió y todavía no entró. En revisión, con
+  // las operaciones de MercadoPago que podrían ser el pago (se registra a mano).
+  transferencia?: {
+    importe: number;
+    base: number;
+    desde: string;
+    vence: string;
+    estado: 'ESPERANDO' | 'REVISION';
+    operaciones: string[];
+  } | null;
+  // Transferencias que entraron por el importe de un pedido ya cerrado (pagó por otro medio, canceló
+  // o venció): la empresa pudo haber pagado dos veces.
+  transferenciasSinPedido?: { importe: number; motivo: string; cerradoEl: string; operaciones: string[] }[];
   playas: UsoPlaya[];
   facturas: FacturaSaas[];
   historial: {
@@ -183,7 +196,27 @@ export type MiPlan = {
   // Con la clave pública, el débito se activa cargando la tarjeta en el panel (sin cuenta de
   // MercadoPago); sin ella, se confirma en MercadoPago.
   mercadoPagoClavePublica: string | null;
+  // Transferencia al alias de la plataforma, que el sistema reconoce sola. `transferencia` es el
+  // pedido abierto (null si no se ofrece).
+  transferenciaAlias?: boolean;
+  transferencia?: TransferenciaDelPlan | null;
 };
+
+// Pagar por transferencia al alias: el importe exacto lleva centavos propios de la empresa, que es
+// lo que la identifica en la transferencia. En revisión, la confirma el super admin.
+export type TransferenciaDelPlan =
+  | { estado: 'SIN_PEDIDO' }
+  | { estado: 'PAGADA' }
+  | {
+      estado: 'ESPERANDO' | 'REVISION';
+      importe: number;
+      base: number;
+      desde: string;
+      vence: string;
+      alias: string;
+      cvu: string | null;
+      titular: string | null;
+    };
 
 export type PagoPlataforma = {
   id: string;

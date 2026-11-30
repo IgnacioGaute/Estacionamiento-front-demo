@@ -3,6 +3,7 @@
 import {
   DatosPago,
   anularPago,
+  descartarTransferencia,
   asignarPlan,
   editarPeriodo,
   editarPlan,
@@ -16,6 +17,9 @@ import {
   pagarConMercadoPago,
   pagarConQr,
   verificarQr,
+  pedirTransferencia,
+  verificarTransferencia,
+  cancelarTransferencia,
   getCajaQrPlataforma,
   getProvinciasQrPlataforma,
   getCiudadesQrPlataforma,
@@ -98,6 +102,9 @@ export const darDiasDeGraciaAction = async (empresaId: string, dias: number, mot
 export const registrarPagoAction = async (empresaId: string, datos: DatosPago) =>
   intentar(() => registrarPago(empresaId, datos), 'No se pudo registrar el pago.');
 
+export const descartarTransferenciaAction = async (empresaId: string) =>
+  intentar(() => descartarTransferencia(empresaId), 'No se pudo descartar la transferencia.');
+
 export const anularPagoAction = async (empresaId: string, facturaId: string, motivo: string) =>
   intentar(() => anularPago(empresaId, facturaId, motivo), 'No se pudo anular el pago.');
 
@@ -110,6 +117,15 @@ export const pagarConQrAction = async () => intentar(pagarConQr, 'No pudimos gen
 
 export const verificarQrAction = async (ordenId: string) =>
   intentar(() => verificarQr(ordenId), 'No pudimos revisar el pago con QR.');
+
+export const pedirTransferenciaAction = async () =>
+  intentar(pedirTransferencia, 'No pudimos preparar la transferencia.');
+
+export const verificarTransferenciaAction = async () =>
+  intentar(verificarTransferencia, 'No pudimos revisar si llegó la transferencia.');
+
+export const cancelarTransferenciaAction = async () =>
+  intentar(cancelarTransferencia, 'No pudimos cancelar la transferencia.');
 
 export const getCajaQrPlataformaAction = async () =>
   intentar(getCajaQrPlataforma, 'No se pudo consultar el QR de la plataforma.');
