@@ -82,7 +82,11 @@ test('transferencia al alias: muestra el importe exacto con sus centavos y se ac
     .mockResolvedValueOnce({ data: { estado: 'PAGADA' } });
   render(<FormasDePago cuenta={cuenta} importe={113} debe email="admin@playa.test" clavePublica={null} qr={false} transferencia={{ estado: 'SIN_PEDIDO' }} />);
 
-  fireEvent.click(screen.getByRole('button', { name: /Transferencia al alias/ }));
+  // Con la transferencia configurada es la única forma de pago: ni débito, ni link, ni QR.
+  expect(screen.getByText('Transferencia al alias')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Débito automático/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Pagar una vez con MercadoPago/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Pagar con QR/ })).not.toBeInTheDocument();
   await act(async () => fireEvent.click(screen.getByRole('button', { name: /Ver los datos para transferir/ })));
   expect(screen.getByText('plataforma.estacionamiento')).toBeInTheDocument();
   expect(screen.getByText(',37')).toBeInTheDocument();
@@ -95,7 +99,7 @@ test('transferencia al alias: muestra el importe exacto con sus centavos y se ac
   expect(refresh).toHaveBeenCalled();
 });
 
-test('transferencia: con un pedido abierto se abre esa opción; en revisión no se puede cancelar ni consulta', () => {
+test('transferencia: en revisión no se puede cancelar ni consulta', () => {
   render(<FormasDePago cuenta={cuenta} importe={113} debe email="admin@playa.test" clavePublica={null} qr={false} transferencia={{ ...esperando, estado: 'REVISION' }} />);
   expect(screen.getByText('Estamos revisando tu transferencia')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /pagar de otra forma/ })).not.toBeInTheDocument();
@@ -111,5 +115,6 @@ test('transferencia: «pagar de otra forma» la cancela; sin alias configurado n
   expect(screen.getByRole('button', { name: /Ver los datos para transferir/ })).toBeInTheDocument();
   unmount();
   render(<FormasDePago cuenta={cuenta} importe={113} debe email="admin@playa.test" clavePublica={null} qr={false} />);
-  expect(screen.queryByRole('button', { name: /Transferencia al alias/ })).not.toBeInTheDocument();
+  expect(screen.queryByText('Transferencia al alias')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Pagar una vez con MercadoPago/ })).toBeInTheDocument();
 });

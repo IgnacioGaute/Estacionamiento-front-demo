@@ -88,13 +88,34 @@ export function FormasDePago({
   const sinPrimerPago = !cuenta.pagadoHasta && !debitoActivo;
   // Con el débito activo, algo vencido o sin el primer pago queda una sola opción: pagar una vez.
   const soloPagar = debe || debitoActivo || sinPrimerPago;
-  // Con una transferencia esperando o en revisión, se abre esa: es lo que eligió la última vez.
-  const transferenciaAbierta = transferencia?.estado === 'ESPERANDO' || transferencia?.estado === 'REVISION';
-  const [metodo, setMetodo] = useState<'debito' | 'unaVez' | 'qr' | 'transferencia'>(
-    transferenciaAbierta ? 'transferencia' : soloPagar ? 'unaVez' : 'debito',
-  );
+  const [metodo, setMetodo] = useState<'debito' | 'unaVez' | 'qr'>(soloPagar ? 'unaVez' : 'debito');
   // Con débito activo y nada vencido no hace falta pagar a mano: se cobra solo.
   const ofrecerPago = importe > 0 && (debe || !debitoActivo);
+
+  // Con la transferencia al alias configurada es la única forma de pago: no tiene comisión de
+  // MercadoPago y la plata queda disponible al instante. Un débito automático que ya estaba activo
+  // se sigue mostrando, para poder darlo de baja.
+  if (transferencia)
+    return (
+      <section className="flex min-w-0 flex-[3_1_480px] flex-col gap-3.5">
+        <h2 className="m-0 mb-1 text-xl font-semibold text-foreground">Cómo pagar</h2>
+        {debitoActivo && <DebitoActivo cuenta={cuenta} debe={debe} />}
+        {ofrecerPago && (
+          <div className="overflow-hidden rounded-[20px] border" style={{ borderColor: AMARILLO, background: 'hsl(var(--muted))' }}>
+            <div className="flex items-start gap-4 px-[22px] py-5">
+              <ArrowRightLeft aria-hidden className="mt-0.5 size-5 shrink-0 text-gm-yellow" strokeWidth={1.9} />
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="text-[17px] font-semibold text-foreground">Transferencia al alias</span>
+                <span className="text-sm leading-normal text-muted-foreground">
+                  Desde la app de tu banco o billetera. Se acredita sola, sin mandar comprobante.
+                </span>
+              </span>
+            </div>
+            <PagarPorTransferencia inicial={transferencia} importe={importe} />
+          </div>
+        )}
+      </section>
+    );
 
   return (
     <section className="flex min-w-0 flex-[3_1_480px] flex-col gap-3.5">
@@ -130,21 +151,9 @@ export function FormasDePago({
         </Opcion>
       )}
 
-      {ofrecerPago && transferencia && (
-        <Opcion
-          activa={metodo === 'transferencia'}
-          onElegir={() => setMetodo('transferencia')}
-          titulo="Transferencia al alias"
-          descripcion="Desde la app de tu banco o billetera. Se acredita sola, sin mandar comprobante."
-          Icono={ArrowRightLeft}
-        >
-          <PagarPorTransferencia inicial={transferencia} importe={importe} />
-        </Opcion>
-      )}
-
       {ofrecerPago && (
         <Opcion
-          activa={metodo === 'unaVez' || (soloPagar && metodo !== 'qr' && metodo !== 'transferencia')}
+          activa={metodo === 'unaVez' || (soloPagar && metodo !== 'qr')}
           onElegir={() => setMetodo('unaVez')}
           titulo="Pagar una vez con MercadoPago"
           descripcion="Con tarjeta, dinero en tu cuenta o en efectivo en un local."
