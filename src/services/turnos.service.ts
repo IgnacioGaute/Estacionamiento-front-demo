@@ -1,7 +1,7 @@
 import { tenantFetch as fetch } from '@/lib/tenant-fetch';
 import { getAuthHeaders } from "@/lib/auth";
 import { OpenTurnoSchemaType, CloseTurnoSchemaType } from "@/schemas/turno.schema";
-import { CashContext, CobrosEfectivoTurno, ConciliacionCaja, EstadiaAbiertaTurno, Turno } from "@/types/turno.type";
+import { CashContext, CobrosEfectivoTurno, ConciliacionCaja, EstadiaAbiertaTurno, ResumenHistorialTurnos, Turno } from "@/types/turno.type";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -73,7 +73,7 @@ export async function getCashContext(): Promise<CashContext> {
   if (!response.ok) throw new Error(data.message || 'No se pudo consultar la caja.');
   return data;
 }
-export async function getTurnos(filtros: { desde?: string; hasta?: string; usuarioId?: string; estado?: 'ABIERTO' | 'CERRADO'; fechaPor?: 'APERTURA' | 'CIERRE'; page?: number; limit?: number; soloDiferencias?: boolean } = {}): Promise<{ data: Turno[]; meta: { totalItems: number }; summary: { total: number; diferencias: number; sinConteo: number } }> {
+export async function getTurnos(filtros: { desde?: string; hasta?: string; usuarioId?: string; estado?: 'ABIERTO' | 'CERRADO'; fechaPor?: 'APERTURA' | 'CIERRE'; page?: number; limit?: number; soloDiferencias?: boolean } = {}): Promise<{ data: Turno[]; meta: { totalItems: number }; summary: ResumenHistorialTurnos }> {
   const params = new URLSearchParams({ page: String(filtros.page ?? 1), limit: String(filtros.limit ?? 5), soloDiferencias: String(filtros.soloDiferencias ?? false) });
   if (filtros.estado) params.set('estado', filtros.estado);
   if (filtros.fechaPor) params.set('fechaPor', filtros.fechaPor);

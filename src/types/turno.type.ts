@@ -42,7 +42,22 @@ export type Turno = {
   cashSession?: CashSession | null;
   cierreCaja?: boolean;
   estado: 'ABIERTO' | 'CERRADO';
+  // Solo en el historial (GET /turnos) y para turnos cerrados con detalle de cobros.
+  recaudacion?: RecaudacionTurno | null;
 };
+
+// Lo recaudado según lo que contó el operador: el efectivo cobrado menos lo que faltó o más lo que
+// sobró, más lo digital tal como lo registró el sistema. Lo calcula el backend.
+export type RecaudacionTurno = {
+  efectivoSistema: number; mercadoPagoAlias: number; mercadoPagoQr: number; transferencias: number; digital: number;
+  diferencia: number | null; contado: boolean; sinContar: boolean; efectivo: number; recaudado: number; recaudadoSistema: number; cobrosEfectivo: number;
+};
+export type TotalesRecaudacion = {
+  cierres: number; recaudado: number; recaudadoSistema: number; efectivo: number; efectivoSinContar: number;
+  mercadoPagoAlias: number; mercadoPagoQr: number; transferencias: number;
+  faltantes: { monto: number; turnos: number }; sobrantes: { monto: number; turnos: number };
+};
+export type ResumenHistorialTurnos = { total: number; diferencias: number; sinConteo: number; recaudacion?: TotalesRecaudacion; porDia?: Record<string, { cierres: number; recaudado: number }> };
 
 export type ConteoRelevoCaja = { id: string; momento: 'INGRESO' | 'SALIDA'; contado: number; esperado: number; diferencia: number; motivo: string | null; operador: string; fecha: string };
 export type EstadiaParaRevisar = { id: string; patente: string; motivo: 'DESCUENTO_TOTAL' | 'COBRO_SIN_TIEMPO' | 'REINGRESO'; detalle: string; salida: string };

@@ -6,7 +6,7 @@ const LABELS = new Set([
   'Tarifas', 'Por tiempo', 'Editar tarifas', 'Configurar mis tarifas', 'Descartar cambios', 'Aplicar a los próximos ingresos', 'Comparar ejemplo', 'Calcular ejemplo', 'Caja', 'Ingresos y gastos', 'Turnos e historial', 'Planilla diaria', 'Configuración', 'Comprobantes',
   'Precios por duración', 'Cómo cobrar', 'Tipos de vehículo', 'Día / semana / mes',
   'Forma de cobro', 'Cruces de horario', 'Probar tarifas', 'Ver cuánto cobrar',
-  'Historial de turnos', 'Turnos cerrados', 'Hoy', 'Ayer', '7 días', 'Todo', 'Más filtros',
+  'Historial de turnos', 'Turnos cerrados', 'Hoy', 'Ayer', '7 días', 'Todo', 'Más filtros', 'Analizar con IA',
   'Planilla diaria de caja', 'Gastos e ingresos', 'Registrar Ingreso o Egreso', 'Varios',
   'Avisos', 'Nuevo aviso', 'Cartelera del equipo', 'Marcar como leído',
   'Administración', 'Operación', 'Usuarios', 'Frecuentes', 'Dashboard', 'Panel',
