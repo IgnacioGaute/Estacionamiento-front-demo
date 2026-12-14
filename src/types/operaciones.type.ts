@@ -57,7 +57,8 @@ export type HistorialMovimientos = {
   resumen?: ResumenHistorial;
 };
 
-export type TipoCorreccion = 'IDENTIFICACION' | 'MEDIO_PAGO' | 'RECIBIDO_VUELTO' | 'VEHICULO' | 'OTRO';
+// OTRO ya no se ofrece (lo reemplazó ELIMINAR): queda para las guardadas y las pendientes.
+export type TipoCorreccion = 'IDENTIFICACION' | 'MEDIO_PAGO' | 'RECIBIDO_VUELTO' | 'VEHICULO' | 'OTRO' | 'ELIMINAR';
 export type EstadoCorreccion = 'APLICADA' | 'PENDIENTE' | 'RECHAZADA';
 
 export type EfectoCorreccion = { lineas?: string[]; efectivo?: number; digital?: number; identificacion?: string; posteriorAlCierre?: boolean };
@@ -110,6 +111,8 @@ export type CobroCorregible = {
   movido?: boolean;
   // Llegó de otra estadía con una corrección de vehículo equivocado.
   deCorreccion?: boolean;
+  // Lo descontó una eliminación de la salida o de la estadía: ya no se corrige.
+  eliminado?: boolean;
 };
 
 export type PermisoCorreccion = { directo: boolean; motivoRevision: string | null };
@@ -133,6 +136,8 @@ export type DetalleEstadia = {
   correcciones: Correccion[];
   version: string;
   permiso: PermisoCorreccion | null;
+  // Se eliminó la estadía entera (sigue en el historial en $0): ya no se corrige.
+  eliminada?: boolean;
   comprobantes: { entrada: boolean; salida: boolean };
 };
 
@@ -174,6 +179,8 @@ export type CorreccionPayload = {
   operacionId?: string;
   efectivoRecibido?: number;
   destinoRegistrationId?: string;
+  // ELIMINAR: solo la salida o la estadía entera.
+  alcance?: 'SALIDA' | 'TODO';
 };
 
 export type PrevisualizacionCorreccion = {

@@ -90,6 +90,8 @@ export function UltimoCobroFranja({ className, adentro, isAdmin, onCorregido }: 
         adentro={adentro}
         isAdmin={isAdmin}
         onListo={(c) => {
+          // Se borró del todo (un pase sin cobrar): la franja ya no tiene de qué hablar.
+          if (!c) { descartarUltimoCobro(playaId); onCorregido?.(); return; }
           const antes = c.antes as { efectivoRecibido?: number | null };
           const despues = c.despues as { efectivoRecibido?: number; vuelto?: number };
           // Lo recibido de la franja cambia solo si se corrigió ese cobro (no otro de la misma estadía).

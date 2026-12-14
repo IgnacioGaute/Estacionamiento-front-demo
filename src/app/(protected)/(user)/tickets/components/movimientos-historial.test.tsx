@@ -15,6 +15,9 @@ jest.mock('@/actions/operaciones/operaciones.action', () => ({
 }));
 jest.mock('@/actions/turnos/cash-context.action', () => ({ getCashContextAction: jest.fn(), getOperadoresAction: jest.fn() }));
 jest.mock('@/lib/toast', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+// «Corregir registro» elimina con estas acciones (del servidor).
+jest.mock('@/actions/tickets/eliminar-estadia.action', () => ({ eliminarEstadiaAction: jest.fn() }));
+jest.mock('@/actions/tickets/corregir-pase.action', () => ({ eliminarPaseAction: jest.fn() }));
 // Con la suite completa corriendo en paralelo, cargar y revisar la operación puede tardar más de 1 s.
 configure({ asyncUtilTimeout: 4000 });
 jest.setTimeout(15000);

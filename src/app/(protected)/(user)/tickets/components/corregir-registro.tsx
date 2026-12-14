@@ -1,10 +1,15 @@
 'use client';
 
 // «Corregir registro»: corrige una operación ya hecha (la patente, el medio de pago, lo que entregó
-// el cliente y el vuelto, la salida registrada sobre el vehículo equivocado) o deja otro error para
-// revisar. Antes de confirmar siempre muestra qué cambia y cómo queda la plata; si se aplica ya o
-// queda pendiente lo decide el servidor, no el botón. El original no se pierde: queda en el historial
-// de cambios de la operación. Sin conexión no se corrige: el servidor tiene que validarla.
+// el cliente y el vuelto, la salida registrada sobre el vehículo equivocado) o la elimina (solo
+// administración). Antes de confirmar siempre muestra qué cambia y cómo queda la plata; si se aplica
+// ya o queda pendiente lo decide el servidor, no el botón. El original no se pierde: queda en el
+// historial de cambios de la operación. Sin conexión no se corrige: el servidor tiene que validarla.
+//
+// Eliminar: una estadía adentro, un pase sin cobrar o una estadía sin ningún movimiento se borran
+// del todo (eliminarEstadia, eliminarPase; quedan en la Actividad). Una salida pregunta si se
+// elimina solo la salida (vuelve a figurar adentro) o también la entrada; con plata de por medio es
+// una corrección: lo cobrado se descuenta con ajustes y la estadía no se borra del libro.
 //
 // Nada viene elegido: ni qué corregir, ni el importe, ni la transferencia, ni el motivo.
 
@@ -28,6 +33,8 @@ import {
   previsualizarCorreccionAction,
   transferenciasParaCorreccionAction,
 } from '@/actions/operaciones/operaciones.action';
+import { eliminarEstadiaAction } from '@/actions/tickets/eliminar-estadia.action';
+import { eliminarPaseAction } from '@/actions/tickets/corregir-pase.action';
 import type {
   CobroCorregible, Correccion, CorreccionPayload, DetalleOperacion, PrevisualizacionCorreccion, TipoCorreccion, TransferenciasParaCorreccion,
 } from '@/types/operaciones.type';
@@ -44,7 +51,9 @@ export const TIPOS_CORRECCION: Record<TipoCorreccion, { titulo: string; ayuda: s
   MEDIO_PAGO: { titulo: 'Medio de pago', ayuda: 'Pagó con otro medio' },
   RECIBIDO_VUELTO: { titulo: 'Recibido y vuelto', ayuda: 'Entregó otro importe' },
   VEHICULO: { titulo: 'Vehículo equivocado', ayuda: 'Se cobró la salida de otro' },
+  // Ya no se ofrece: queda para mostrar las guardadas y las que esperan revisión.
   OTRO: { titulo: 'Otro error', ayuda: 'Lo revisa administración' },
+  ELIMINAR: { titulo: 'Eliminar', ayuda: 'No tenía que registrarse' },
 };
 
 const MOTIVOS: Record<TipoCorreccion, string[]> = {
@@ -53,6 +62,7 @@ const MOTIVOS: Record<TipoCorreccion, string[]> = {
   RECIBIDO_VUELTO: ['Cargué mal lo que entregó', 'No se había indicado'],
   VEHICULO: ['Elegí otro de la lista'],
   OTRO: [],
+  ELIMINAR: ['Se cargó por error', 'Registro duplicado'],
 };
 const OTRO_MOTIVO = 'Otro motivo';
 export const MEDIO: Record<string, string> = { CASH: 'Efectivo', TRANSFER: 'Transferencia', MERCADOPAGO: 'Mercado Pago (QR)' };
@@ -61,16 +71,28 @@ const TZ = 'America/Argentina/Buenos_Aires';
 export const horaDe = (fecha: string | Date) => new Date(fecha).toLocaleTimeString('es-AR', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const normalizar = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const restante = (p: CobroCorregible) => p.monto - p.corregido;
-// Los cobros que siguen siendo de esta estadía (no los que pasaron a otra con «vehículo equivocado»).
-const propios = (pagos: CobroCorregible[]) => pagos.filter((p) => !p.movido);
+// Los cobros que siguen siendo de esta estadía: no los que pasaron a otra con «vehículo equivocado»
+// ni los que descontó una eliminación.
+const propios = (pagos: CobroCorregible[]) => pagos.filter((p) => !p.movido && !p.eliminado);
+
+// Eliminar sin corrección (se borra del todo): una estadía adentro, un pase o una estadía sin ningún
+// movimiento ni corrección cuando se elimina también la entrada. Con plata de por medio es una
+// corrección: lo cobrado se descuenta con ajustes.
+export const seBorraDelTodo = (d: DetalleOperacion, alcance: 'SALIDA' | 'TODO' | null) =>
+  d.tipo === 'PASE' || !d.salida || (alcance === 'TODO' && !d.pagos.length && !d.ajustes.length && !d.correcciones.length);
 
 // Qué se puede corregir de esta operación y, si no, por qué (se muestra deshabilitado con el motivo).
-export function opcionesDe(d: DetalleOperacion): { tipo: TipoCorreccion; noDisponible: string | null }[] {
+// `isAdmin` solo decide qué se muestra habilitado: eliminar lo vuelve a exigir el servidor.
+export function opcionesDe(d: DetalleOperacion, isAdmin = false): { tipo: TipoCorreccion; noDisponible: string | null }[] {
+  const soloAdministracion = isAdmin ? null : 'Lo hace administración.';
   if (d.tipo === 'PASE') {
     return [
       { tipo: 'RECIBIDO_VUELTO', noDisponible: d.pagado && (d.metodo ?? 'CASH') === 'CASH' ? null : 'No se cobró en efectivo.' },
-      { tipo: 'OTRO', noDisponible: null },
+      { tipo: 'ELIMINAR', noDisponible: soloAdministracion ?? (d.pagado ? 'Ya está cobrada.' : null) },
     ];
+  }
+  if (d.eliminada) {
+    return (['IDENTIFICACION', 'MEDIO_PAGO', 'RECIBIDO_VUELTO', 'VEHICULO', 'ELIMINAR'] as const).map((tipo) => ({ tipo, noDisponible: 'La estadía se eliminó.' }));
   }
   const pagos = propios(d.pagos);
   const corregibles = pagos.filter((p) => p.metodo !== 'MERCADOPAGO' && !p.confirmadoPorMp && restante(p) > 0);
@@ -79,7 +101,7 @@ export function opcionesDe(d: DetalleOperacion): { tipo: TipoCorreccion; noDispo
     { tipo: 'MEDIO_PAGO', noDisponible: !pagos.length ? 'No tiene cobros.' : corregibles.length ? null : 'Mercado Pago confirmó sus cobros o ya se corrigieron.' },
     { tipo: 'RECIBIDO_VUELTO', noDisponible: pagos.some((p) => p.metodo === 'CASH' && restante(p) > 0) ? null : 'No tiene cobros en efectivo.' },
     { tipo: 'VEHICULO', noDisponible: d.salida ? null : 'Todavía no salió.' },
-    { tipo: 'OTRO', noDisponible: null },
+    { tipo: 'ELIMINAR', noDisponible: soloAdministracion ?? (!d.salida && d.pagos.length ? 'Tiene un anticipo: registrá la salida y eliminala.' : null) },
   ];
 }
 
@@ -96,9 +118,10 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
   // Desde la franja del último cobro: ese cobro viene elegido (es del que se habla).
   cobroReciente?: boolean;
   adentro?: VehiculoAdentro[];
-  // Solo para los textos: quién aplica lo decide el servidor.
+  // Para los textos y para ofrecer «Eliminar»: quién aplica lo decide el servidor.
   isAdmin?: boolean;
-  onListo?: (correccion: Correccion) => void;
+  // null: se borró del todo (no hay corrección).
+  onListo?: (correccion: Correccion | null) => void;
 }) {
   const [detalle, setDetalle] = useState<DetalleOperacion | null>(null);
   const [cargaError, setCargaError] = useState('');
@@ -116,6 +139,8 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
   const [buscandoTransferencias, setBuscandoTransferencias] = useState(false);
   const [recibido, setRecibido] = useState<number | null>(null);
   const [destinoId, setDestinoId] = useState<string | null>(null);
+  // Eliminar una salida: solo la salida o también la entrada.
+  const [alcance, setAlcance] = useState<'SALIDA' | 'TODO' | null>(null);
   const [busqueda, setBusqueda] = useState('');
   const [resumen, setResumen] = useState<PrevisualizacionCorreccion | null>(null);
   const [error, setError] = useState('');
@@ -137,7 +162,7 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
     if (!open || !operacion) return;
     setDetalle(null); setPaso('tipo'); setTipo(null); setMotivo(null); setTexto(''); setPatente('');
     setCobroId(null); setImporte(null); setParcial(false); setParcialTexto(''); setOperacionId(null); setTransferencias(null);
-    setRecibido(null); setDestinoId(null); setBusqueda(''); setResumen(null); setError(''); setSolicitudId('');
+    setRecibido(null); setDestinoId(null); setAlcance(null); setBusqueda(''); setResumen(null); setError(''); setSolicitudId('');
     cargar(operacion);
   }, [open, operacion, cargar]);
 
@@ -148,7 +173,7 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
   const cobro = cobrosDelTipo.find((p) => p.id === cobroId) ?? null;
 
   const elegirTipo = (t: TipoCorreccion) => {
-    setTipo(t); setMotivo(t === 'OTRO' ? 'Otro error' : null); setError('');
+    setTipo(t); setMotivo(t === 'OTRO' ? 'Otro error' : null); setAlcance(null); setError('');
     setCobroId(null); setImporte(null); setParcial(false); setParcialTexto(''); setOperacionId(null); setTransferencias(null); setRecibido(null);
     // Un solo cobro posible, o el último cobro desde la franja: ese es.
     const posibles = t === 'MEDIO_PAGO'
@@ -185,9 +210,16 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
     return adentro.filter((v) => v.id !== detalle?.id && (!q || normalizar(v.identificacion).includes(q)));
   }, [adentro, busqueda, detalle?.id]);
 
+  // Eliminar sin corrección: se borra del todo, sin motivo (queda en la Actividad).
+  const borrado = tipo === 'ELIMINAR' && !!detalle && (detalle.tipo === 'PASE' || !detalle.salida || alcance !== null) && seBorraDelTodo(detalle, alcance);
+
   const falta = (() => {
     if (!tipo || !detalle) return 'Elegí qué hay que corregir';
     switch (tipo) {
+      case 'ELIMINAR':
+        if (detalle.tipo === 'ESTADIA' && detalle.salida && !alcance) return 'Elegí qué se elimina';
+        if (borrado) return null;
+        break;
       case 'IDENTIFICACION': {
         const nueva = normalizar(patente);
         if (!nueva) return 'Escribí la patente correcta';
@@ -232,7 +264,18 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
       } : {}),
       ...(tipo === 'RECIBIDO_VUELTO' ? { ...(cobro ? { movimientoId: cobro.id } : {}), efectivoRecibido: recibido ?? undefined } : {}),
       ...(tipo === 'VEHICULO' ? { destinoRegistrationId: destinoId ?? undefined } : {}),
+      ...(tipo === 'ELIMINAR' && alcance ? { alcance } : {}),
     };
+  };
+
+  // El resumen de un borrado completo: no pasa por el servidor hasta confirmar.
+  const resumenBorrado = (d: DetalleOperacion): PrevisualizacionCorreccion => {
+    const lineas = d.tipo === 'PASE'
+      ? [`Se elimina la estadía por día, semana o mes de ${d.identificacion}.`, 'No se cobró: la caja no cambia.']
+      : !d.salida
+        ? [`Se elimina la estadía de ${d.identificacion}: deja de figurar adentro.`, 'No tuvo cobros: la caja no cambia.']
+        : [`Se elimina la estadía de ${d.identificacion}: entró ${horaDe(d.entrada)} y salió ${horaDe(d.salida)}.`, 'No tuvo cobros: la caja no cambia.'];
+    return { estado: 'APLICADA', efecto: { lineas: [...lineas, 'Deja de figurar en el historial. Queda en la Actividad.'] }, antes: {}, despues: {}, motivoRevision: null };
   };
 
   // La operación cambió mientras se corregía: se vuelve a cargar y a los datos, sin perder lo escrito.
@@ -245,6 +288,12 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
 
   const revisar = () => {
     if (falta || pending) return;
+    if (borrado && detalle) {
+      setError('');
+      setResumen(resumenBorrado(detalle));
+      setPaso('resumen');
+      return;
+    }
     const id = nuevoId();
     const p = payload();
     if (!p) return;
@@ -263,6 +312,20 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
   };
 
   const confirmar = () => {
+    if (borrado && detalle) {
+      if (pending) return;
+      setError('');
+      setConfirmando(true);
+      startTransition(async () => {
+        const r = detalle.tipo === 'PASE' ? await eliminarPaseAction(detalle.id) : await eliminarEstadiaAction(detalle.id);
+        setConfirmando(false);
+        if (r.error) { setError(r.error); return; }
+        toast.success('Registro eliminado.');
+        onListo?.(null);
+        onOpenChange(false);
+      });
+      return;
+    }
     const p = payload();
     if (!p || pending) return;
     setError('');
@@ -282,7 +345,7 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
     });
   };
 
-  const opciones = detalle ? opcionesDe(detalle) : [];
+  const opciones = detalle ? opcionesDe(detalle, isAdmin) : [];
   const descripcion = detalle
     ? detalle.tipo === 'ESTADIA'
       ? `${detalle.identificacion}${detalle.salida ? ` · salió ${horaDe(detalle.salida)}` : ' · adentro'}${detalle.precio != null ? ` · ${formatImporte(detalle.precio)}` : ''}`
@@ -294,7 +357,7 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
     <ActionDialog open={open} onOpenChange={(o) => { if (!pending) onOpenChange(o); }}>
       <ActionDialogContent>
         <ActionDialogHeader
-          title={paso === 'resumen' ? 'Revisá la corrección' : tipo && paso === 'datos' ? TIPOS_CORRECCION[tipo].titulo : 'Corregir registro'}
+          title={paso === 'resumen' ? (tipo === 'ELIMINAR' ? 'Revisá qué se elimina' : 'Revisá la corrección') : tipo && paso === 'datos' ? TIPOS_CORRECCION[tipo].titulo : 'Corregir registro'}
           description={descripcion}
           onBack={paso === 'datos' ? () => { setPaso('tipo'); setError(''); } : paso === 'resumen' ? () => { setPaso('datos'); setError(''); } : undefined}
           backDisabled={pending}
@@ -317,7 +380,7 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
                 ))}
               </div>
               <p className="pt-1 text-[12px] leading-relaxed text-muted-foreground">
-                El importe, la tarifa y los horarios no se editan: si están mal, usá «Otro error» y lo revisa administración.
+                El importe, la tarifa y los horarios no se editan. Si el registro no tenía que estar, administración lo elimina.
               </p>
             </fieldset>
           ) : paso === 'datos' && tipo ? (
@@ -442,7 +505,7 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
                     ))}
                     {!candidatos.length && (
                       <p className="rounded-xl border border-dashed border-border p-3 text-[13px] text-muted-foreground">
-                        {adentro.length ? 'Ninguno coincide con la búsqueda.' : 'No hay vehículos adentro.'} Si el que se fue no figura, usá «Otro error».
+                        {adentro.length ? 'Ninguno coincide con la búsqueda.' : 'No hay vehículos adentro.'} Si el que se fue no figura, administración puede eliminar esta salida.
                       </p>
                     )}
                   </div>
@@ -450,7 +513,34 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
                 </fieldset>
               )}
 
-              {MOTIVOS[tipo].length > 0 && (
+              {tipo === 'ELIMINAR' && detalle.tipo === 'ESTADIA' && detalle.salida && (
+                <fieldset className="space-y-2">
+                  <legend className="mb-1.5 text-[13px] font-semibold">¿Qué se elimina?</legend>
+                  <button type="button" aria-pressed={alcance === 'SALIDA'} disabled={pending} onClick={() => setAlcance('SALIDA')} className={tarjeta(alcance === 'SALIDA')}>
+                    <span className="block text-[14px] font-semibold">Solo la salida</span>
+                    <span className="block text-[12px] text-muted-foreground">Sigue en la playa: {detalle.identificacion} vuelve a figurar adentro.</span>
+                  </button>
+                  <button type="button" aria-pressed={alcance === 'TODO'} disabled={pending} onClick={() => setAlcance('TODO')} className={tarjeta(alcance === 'TODO')}>
+                    <span className="block text-[14px] font-semibold">La salida y la entrada</span>
+                    <span className="block text-[12px] text-muted-foreground">No estuvo en la playa: se elimina toda la estadía.</span>
+                  </button>
+                  {detalle.cobrado > 0 && alcance && (
+                    <p className="text-[12px] leading-relaxed text-muted-foreground">
+                      {alcance === 'SALIDA' ? 'Lo cobrado al salir' : 'Lo cobrado'} se descuenta de la caja con un ajuste: la plata no se borra del libro.
+                      {alcance === 'TODO' && ' La estadía queda en el historial en $0, como eliminada.'}
+                    </p>
+                  )}
+                </fieldset>
+              )}
+              {tipo === 'ELIMINAR' && borrado && (
+                <p className="rounded-xl border border-border bg-gm-surface-2/50 px-3 py-2.5 text-[13px] leading-relaxed">
+                  {detalle.tipo === 'PASE' ? 'Se elimina la estadía por día, semana o mes, sin cobrar.'
+                    : detalle.salida ? 'No tuvo cobros: se elimina del todo.' : `Se elimina la estadía: ${detalle.identificacion} deja de figurar adentro.`}
+                  {' '}Queda en la Actividad.
+                </p>
+              )}
+
+              {MOTIVOS[tipo].length > 0 && !borrado && (tipo !== 'ELIMINAR' || alcance) && (
                 <fieldset className="space-y-2">
                   <legend className="mb-1.5 text-[13px] font-semibold">Motivo</legend>
                   <div className="flex flex-wrap gap-2">
@@ -464,28 +554,28 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
                   </div>
                 </fieldset>
               )}
-              <div className="space-y-1.5">
+              {!borrado && (tipo !== 'ELIMINAR' || alcance) && <div className="space-y-1.5">
                 <label htmlFor="corregir-detalle" className="text-[13px] font-semibold">
                   {tipo === 'OTRO' ? '¿Qué estuvo mal?' : motivo === OTRO_MOTIVO ? 'Contá el motivo' : 'Detalle (opcional)'}
                 </label>
                 <textarea id="corregir-detalle" value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={500} disabled={pending} rows={tipo === 'OTRO' ? 4 : 2}
                   placeholder={tipo === 'OTRO' ? 'Ej.: le cobré la tarifa de moto a un auto' : 'Qué pasó'} className={campo} />
                 {tipo === 'OTRO' && <p className="text-[12px] text-muted-foreground">No cambia nada: queda en Avisos para que administración lo revise.</p>}
-              </div>
+              </div>}
             </>
           ) : resumen ? (
             <div className="space-y-3">
               <div className={cn('flex items-start gap-2.5 rounded-xl border p-3', aplicaAhora ? 'border-gm-ok/40 bg-gm-ok/10' : 'border-gm-orange/50 bg-gm-orange/10')}>
                 {aplicaAhora ? <CheckCircle2 aria-hidden className="mt-0.5 size-5 shrink-0 text-gm-ok" /> : <Clock3 aria-hidden className="mt-0.5 size-5 shrink-0 text-gm-orange" />}
                 <div className="min-w-0 text-[13px] leading-relaxed">
-                  <p className="text-[14px] font-semibold">{aplicaAhora ? 'Se aplica al confirmar' : 'Queda para revisión'}</p>
+                  <p className="text-[14px] font-semibold">{!aplicaAhora ? 'Queda para revisión' : tipo === 'ELIMINAR' ? 'Se elimina al confirmar' : 'Se aplica al confirmar'}</p>
                   {!aplicaAhora && resumen.motivoRevision && <p className="text-gm-texto-2">{resumen.motivoRevision}</p>}
                 </div>
               </div>
               <ul className="space-y-1.5 rounded-xl border border-border bg-gm-surface-2/50 p-3 text-[13px] leading-relaxed">
                 {(resumen.efecto.lineas ?? []).map((l, i) => <li key={i}>{l}</li>)}
               </ul>
-              <p className="text-[12px] text-muted-foreground">El registro original queda guardado en el historial de cambios.</p>
+              {!borrado && <p className="text-[12px] text-muted-foreground">El registro original queda guardado en el historial de cambios.</p>}
             </div>
           ) : null}
           {error && (
@@ -501,11 +591,11 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
             )}
             {paso === 'datos' ? (
               <ActionDialogPrimaryButton disabled={pending || !!falta} onClick={revisar} falta={pending ? undefined : falta}>
-                {pending ? 'Revisando…' : 'Revisar corrección'}
+                {pending ? 'Revisando…' : tipo === 'ELIMINAR' ? 'Revisar' : 'Revisar corrección'}
               </ActionDialogPrimaryButton>
             ) : (
               <ActionDialogPrimaryButton disabled={pending} onClick={confirmar} detail={detalle.identificacion}>
-                {confirmando ? 'Guardando…' : aplicaAhora ? 'Aplicar corrección' : 'Enviar a revisión'}
+                {tipo === 'ELIMINAR' && aplicaAhora ? (confirmando ? 'Eliminando…' : 'Eliminar') : confirmando ? 'Guardando…' : aplicaAhora ? 'Aplicar corrección' : 'Enviar a revisión'}
               </ActionDialogPrimaryButton>
             )}
           </ActionDialogFooter>

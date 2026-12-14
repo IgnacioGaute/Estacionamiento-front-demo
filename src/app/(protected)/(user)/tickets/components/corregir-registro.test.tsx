@@ -4,6 +4,8 @@ import { CorregirRegistro } from './corregir-registro';
 import {
   corregirAction, detalleOperacionAction, previsualizarCorreccionAction, transferenciasParaCorreccionAction,
 } from '@/actions/operaciones/operaciones.action';
+import { eliminarEstadiaAction } from '@/actions/tickets/eliminar-estadia.action';
+import { eliminarPaseAction } from '@/actions/tickets/corregir-pase.action';
 import type { Correccion, DetalleEstadia, DetallePase, PrevisualizacionCorreccion } from '@/types/operaciones.type';
 
 jest.mock('@/actions/operaciones/operaciones.action', () => ({
@@ -13,6 +15,8 @@ jest.mock('@/actions/operaciones/operaciones.action', () => ({
   transferenciasParaCorreccionAction: jest.fn(),
 }));
 jest.mock('@/lib/toast', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+jest.mock('@/actions/tickets/eliminar-estadia.action', () => ({ eliminarEstadiaAction: jest.fn() }));
+jest.mock('@/actions/tickets/corregir-pase.action', () => ({ eliminarPaseAction: jest.fn() }));
 // Con la suite completa corriendo en paralelo, cargar y revisar la operación puede tardar más de 1 s.
 configure({ asyncUtilTimeout: 4000 });
 jest.setTimeout(15000);
@@ -58,7 +62,8 @@ test('nada viene elegido y lo que no aplica dice por qué', async () => {
   expect(screen.getByRole('button', { name: /Patente.*Sigue adentro/ })).toBeDisabled();
   expect(screen.getByRole('button', { name: /Medio de pago.*Mercado Pago confirmó/ })).toBeDisabled();
   expect(screen.getByRole('button', { name: /Vehículo equivocado.*Todavía no salió/ })).toBeDisabled();
-  expect(screen.getByRole('button', { name: /Otro error/ })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: /Otro error/ })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Eliminar.*Lo hace administración/ })).toBeDisabled();
   expect(screen.getByText(/El importe, la tarifa y los horarios no se editan/)).toBeInTheDocument();
 });
 
@@ -194,15 +199,70 @@ test('pase: lo que entregó se indica de nuevo, sin preelegir, y no acepta lo mi
   expect(jest.mocked(previsualizarCorreccionAction).mock.calls[0][0]).not.toHaveProperty('registrationId');
 });
 
-test('otro error pide contar qué pasó y avisa que no cambia nada', async () => {
-  jest.mocked(previsualizarCorreccionAction).mockResolvedValue({ data: previa('PENDIENTE', ['Queda para revisar: no cambia nada hasta que administración lo resuelva.']) });
-  abrir();
-  fireEvent.click(await screen.findByRole('button', { name: /Otro error/ }));
-  expect(screen.getByText(/No cambia nada: queda en Avisos/)).toBeInTheDocument();
-  expect(primario()).toHaveTextContent('Contá qué estuvo mal');
-  fireEvent.change(screen.getByLabelText('¿Qué estuvo mal?'), { target: { value: 'Le cobré tarifa de camioneta a un auto' } });
-  fireEvent.click(primario());
-  await waitFor(() => expect(previsualizarCorreccionAction).toHaveBeenCalledWith(expect.objectContaining({ tipo: 'OTRO', motivo: 'Otro error', detalle: 'Le cobré tarifa de camioneta a un auto' })));
+// El botón principal del paso de datos de «Eliminar».
+const revisarEliminar = () => screen.getAllByRole('button').find((b) => /^Revisar|Elegí qué se elimina|Elegí el motivo/.test(b.textContent ?? ''))!;
+
+test('eliminar una salida (administración): pregunta si también la entrada; con cobro es una corrección que lo descuenta', async () => {
+  jest.mocked(previsualizarCorreccionAction).mockResolvedValue({ data: previa('APLICADA', ['Se elimina la salida de las 12:00 de AB123CD.', 'Lo cobrado al salir se descuenta: $3.500 en efectivo.']) });
+  jest.mocked(corregirAction).mockResolvedValue({ data: { ...guardada('APLICADA'), tipo: 'ELIMINAR' } as Correccion });
+  const onListo = jest.fn();
+  abrir({ isAdmin: true, onListo });
+  fireEvent.click(await screen.findByRole('button', { name: /Eliminar/ }));
+  expect(revisarEliminar()).toHaveTextContent('Elegí qué se elimina');
+  fireEvent.click(screen.getByRole('button', { name: /Solo la salida/ }));
+  expect(screen.getByText(/Lo cobrado al salir se descuenta de la caja con un ajuste/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Se cargó por error' }));
+  fireEvent.click(revisarEliminar());
+  await waitFor(() => expect(previsualizarCorreccionAction).toHaveBeenCalledWith(expect.objectContaining({ tipo: 'ELIMINAR', alcance: 'SALIDA', registrationId: 'reg-1', motivo: 'Se cargó por error' })));
+  expect(await screen.findByText('Se elimina al confirmar')).toBeInTheDocument();
+  const eliminar = await screen.findByRole('button', { name: /^Eliminar/ });
+  await waitFor(() => expect(eliminar).toBeEnabled());
+  fireEvent.click(eliminar);
+  await waitFor(() => expect(corregirAction).toHaveBeenCalledWith(expect.objectContaining({ tipo: 'ELIMINAR', alcance: 'SALIDA' })));
+  expect(eliminarEstadiaAction).not.toHaveBeenCalled();
+  await waitFor(() => expect(onListo).toHaveBeenCalled());
+});
+
+test('eliminar sin cobros se borra del todo, sin motivo: adentro, o la salida y la entrada', async () => {
+  jest.mocked(eliminarEstadiaAction).mockResolvedValue({ ok: true });
+  jest.mocked(detalleOperacionAction).mockResolvedValue({ data: estadia({ cobrado: 0, medios: {}, pagos: [] }) });
+  const onListo = jest.fn();
+  const { unmount } = abrir({ isAdmin: true, onListo });
+  fireEvent.click(await screen.findByRole('button', { name: /Eliminar/ }));
+  fireEvent.click(screen.getByRole('button', { name: /La salida y la entrada/ }));
+  expect(screen.getByText(/No tuvo cobros: se elimina del todo/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Se cargó por error' })).not.toBeInTheDocument();
+  fireEvent.click(revisarEliminar());
+  expect(await screen.findByText(/Deja de figurar en el historial/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /^Eliminar/ }));
+  await waitFor(() => expect(eliminarEstadiaAction).toHaveBeenCalledWith('reg-1'));
+  expect(previsualizarCorreccionAction).not.toHaveBeenCalled();
+  expect(corregirAction).not.toHaveBeenCalled();
+  await waitFor(() => expect(onListo).toHaveBeenCalledWith(null));
+  unmount();
+
+  // Adentro sin cobros: sin preguntar qué se elimina.
+  jest.mocked(detalleOperacionAction).mockResolvedValue({ data: estadia({ salida: null, precio: null, cobrado: 0, medios: {}, pagos: [] }) });
+  abrir({ isAdmin: true });
+  fireEvent.click(await screen.findByRole('button', { name: /Eliminar/ }));
+  expect(screen.queryByText('¿Qué se elimina?')).not.toBeInTheDocument();
+  fireEvent.click(revisarEliminar());
+  fireEvent.click(await screen.findByRole('button', { name: /^Eliminar/ }));
+  await waitFor(() => expect(eliminarEstadiaAction).toHaveBeenCalledTimes(2));
+});
+
+test('eliminar un pase: sin cobrar se borra; cobrado no se ofrece', async () => {
+  jest.mocked(eliminarPaseAction).mockResolvedValue({ ok: true });
+  jest.mocked(detalleOperacionAction).mockResolvedValue({ data: { ...pase, pagado: false, metodo: null } });
+  const { unmount } = abrir({ isAdmin: true, operacion: { tipo: 'PASE', id: 'pase-1' } });
+  fireEvent.click(await screen.findByRole('button', { name: /Eliminar/ }));
+  fireEvent.click(revisarEliminar());
+  fireEvent.click(await screen.findByRole('button', { name: /^Eliminar/ }));
+  await waitFor(() => expect(eliminarPaseAction).toHaveBeenCalledWith('pase-1'));
+  unmount();
+  jest.mocked(detalleOperacionAction).mockResolvedValue({ data: pase });
+  abrir({ isAdmin: true, operacion: { tipo: 'PASE', id: 'pase-1' } });
+  expect(await screen.findByRole('button', { name: /Eliminar.*Ya está cobrada/ })).toBeDisabled();
 });
 
 test('si la corrección va a revisión no busca transferencias: las busca administración', async () => {
