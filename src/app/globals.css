@@ -570,6 +570,14 @@
   0%, 100% { box-shadow: 0 0 0 3px hsl(10 78% 56% / .5), 0 0 14px 2px hsl(10 78% 56% / .55); }
   50%       { box-shadow: 0 0 0 6px hsl(10 78% 56% / .2), 0 0 22px 5px hsl(10 78% 56% / .8); }
 }
+/* Fichas del playón: la vencida late mientras siga vencida y la recién escaneada destella dos veces.
+   Con movimiento reducido queda el anillo quieto: el estado se sigue viendo sin el latido sin fin. */
+.gm-ficha-vencida { animation: gm-chip-overdue 1.3s ease-in-out infinite; }
+.gm-ficha-recien { animation: gm-chippulse 1.1s ease-in-out 2; }
+@media (prefers-reduced-motion: reduce) {
+  .gm-ficha-vencida { animation: none; box-shadow: 0 0 0 3px hsl(10 78% 56% / .5); }
+  .gm-ficha-recien { animation: none; box-shadow: 0 0 0 3px hsl(46 92% 53% / .45); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .gm-rc::before,

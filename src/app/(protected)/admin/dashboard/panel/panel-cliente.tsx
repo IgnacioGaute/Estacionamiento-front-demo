@@ -1,58 +1,25 @@
 'use client';
 
-import { useTransition } from 'react';
 import Link from 'next/link';
-import dayjs from 'dayjs';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Deudores } from '@/types/cuenta.type';
 import type { CompararPanel, PanelResumen, VerPanel } from '@/types/panel.type';
-import { FiltrosPanel, type CambioFiltros } from './filtros-panel';
+import { FiltrosPanel } from './filtros-panel';
+import { usarFiltrosPanel } from './usar-filtros-panel';
 import { CobradoCometa } from './cobrado-cometa';
 import { AutosAdentro } from './autos-adentro';
-import { Minigrafico, type Serie } from './minigraficos';
+import { Minigrafico } from './minigraficos';
 import { CalendarioDias } from './calendario-dias';
 import { PagosTramas } from './pagos-tramas';
-import { agrupar, minutos, nombreRango, plata, vistaPorDefecto, vistasPosibles } from './utilidades';
+import { agrupar, minutos, nombreRango, plata, serieEstadias, vistaPorDefecto, vistasPosibles } from './utilidades';
 import './panel.css';
 
-// Las estadías del período agrupadas como lo cobrado (por día, semana o mes). El ticket y la
-// duración de un grupo se ponderan por las salidas de cada día.
-function serieEstadias(p: PanelResumen, ver: VerPanel, campo: 'entradas' | 'ticketPromedio' | 'duracionPromedio'): Serie {
-  if (ver === 'hora') return [];
-  const etiquetas = new Map(agrupar(p, ver).map((b) => [b.clave, b.etiqueta]));
-  const grupos = new Map<string, { suma: number; peso: number }>();
-  for (const d of p.estadias.porDia) {
-    const f = dayjs(d.fecha);
-    const clave = ver === 'mes' ? d.fecha.slice(0, 7) : ver === 'semana' ? f.subtract((f.day() + 6) % 7, 'day').format('YYYY-MM-DD') : d.fecha;
-    const g = grupos.get(clave) ?? { suma: 0, peso: 0 };
-    if (campo === 'entradas') { g.suma += d.entradas; g.peso = 1; }
-    else if (d[campo] !== null) { g.suma += (d[campo] ?? 0) * d.salidas; g.peso += d.salidas; }
-    grupos.set(clave, g);
-  }
-  return [...grupos.entries()].map(([clave, g]) => ({ etiqueta: etiquetas.get(clave) ?? clave, valor: g.peso ? Math.round(g.suma / g.peso) : null }));
-}
-
 export function PanelCliente({ panel, comparar, ver: verPedido, deudores }: { panel: PanelResumen; comparar: CompararPanel; ver?: VerPanel; deudores: Deudores }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
-  const [pendiente, startTransition] = useTransition();
+  const { cambiar, pendiente } = usarFiltrosPanel();
   const { desde, hasta, dias } = panel.rango;
   const vistas = vistasPosibles(dias);
   const ver = verPedido && vistas.includes(verPedido) ? verPedido : vistaPorDefecto(dias);
-
-  const cambiar = (c: CambioFiltros) => {
-    const q = new URLSearchParams(params?.toString());
-    if (c.desde) q.set('desde', c.desde);
-    if (c.hasta) q.set('hasta', c.hasta);
-    if (c.comparar) q.set('comparar', c.comparar);
-    if (c.ver) q.set('ver', c.ver);
-    // Al cambiar el período, la agrupación vuelve a la sugerida si la elegida ya no aplica.
-    if ((c.desde || c.hasta) && !c.ver) q.delete('ver');
-    startTransition(() => router.push(`${pathname}?${q.toString()}`, { scroll: false }));
-  };
 
   const baldes = agrupar(panel, ver);
   const periodo = nombreRango(desde, hasta);

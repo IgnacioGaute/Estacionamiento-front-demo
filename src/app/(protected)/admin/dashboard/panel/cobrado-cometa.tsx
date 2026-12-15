@@ -13,8 +13,10 @@ const SECUNDARIA: SerieCometa['colores'] = ['#5E5548', '#A59A8A', '#857B6D', '#D
 // Lo cobrado en el período: la línea se dibuja detrás de una cabeza brillante que deja chispas
 // (el «cometa»), sobre un rayado diagonal que se desvanece arriba y abajo. Al pasar el mouse, una
 // columna baja del punto, la línea se apaga salvo el tramo cercano y la fecha queda en una pastilla.
-export function CobradoCometa({ titulo, baldes, total, anteriorTotal, compara, promedio }: {
+// La playa gratuita lo usa para las entradas: `formato` y `serie` dicen qué se cuenta.
+export function CobradoCometa({ titulo, baldes, total, anteriorTotal, compara, promedio, formato = plata, serie = 'Cobrado' }: {
   titulo: string; baldes: Balde[]; total: number; anteriorTotal: number | null; compara: string | null; promedio: string;
+  formato?: (n: number) => string; serie?: string;
 }) {
   const uid = useId().replace(/:/g, '');
   const [activo, setActivo] = useState<number | null>(null);
@@ -67,21 +69,21 @@ export function CobradoCometa({ titulo, baldes, total, anteriorTotal, compara, p
       <div className="space-y-1.5">
         <h2 id={`${uid}-t`} className="text-sm font-medium text-muted-foreground">{titulo}</h2>
         <div className="flex flex-wrap items-baseline gap-3">
-          <span className="gm-tnum text-[40px] font-bold leading-none tracking-[-0.03em] sm:text-[44px]">{plata(total)}</span>
+          <span className="gm-tnum text-[40px] font-bold leading-none tracking-[-0.03em] sm:text-[44px]">{formato(total)}</span>
           {cambio !== null && (
             <span className={cn('inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-semibold', cambio >= 0 ? 'bg-gm-ok/10 text-gm-ok' : 'bg-gm-falta/10 text-[#FF8A7D]')}>
               <span aria-hidden>{cambio >= 0 ? '▲' : '▼'}</span>{cambio >= 0 ? 'Subió' : 'Bajó'} {porcentaje(cambio)}
             </span>
           )}
         </div>
-        <p className="text-[13px] text-muted-foreground">{compara ? `${compara} (${plata(anteriorTotal ?? 0)}) · ` : ''}{promedio}</p>
+        <p className="text-[13px] text-muted-foreground">{compara ? `${compara} (${formato(anteriorTotal ?? 0)}) · ` : ''}{promedio}</p>
       </div>
 
       {n < 2 ? (
         <p className="rounded-2xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">Todavía no hay datos suficientes para dibujar la curva de este período.</p>
       ) : (
         <div>
-          <div role="img" aria-label={`${titulo}: ${plata(total)}${cambio !== null ? `, ${cambio >= 0 ? 'subió' : 'bajó'} ${porcentaje(cambio)}` : ''}.`}
+          <div role="img" aria-label={`${titulo}: ${formato(total)}${cambio !== null ? `, ${cambio >= 0 ? 'subió' : 'bajó'} ${porcentaje(cambio)}` : ''}.`}
             className="relative aspect-[3/1] w-full" onMouseLeave={() => setActivo(null)}>
             <svg aria-hidden viewBox={`0 0 ${W} ${H}`} className="panel-aparecer absolute inset-0 h-full w-full">
               <defs>
@@ -122,8 +124,8 @@ export function CobradoCometa({ titulo, baldes, total, anteriorTotal, compara, p
               {a && <>
                 <div className="whitespace-nowrap border-b border-border px-3.5 py-2.5 text-[13px] font-semibold first-letter:uppercase">{a.etiqueta}</div>
                 <div className="space-y-1 px-3.5 py-2.5 text-[13px]">
-                  <div className="flex items-center gap-2 whitespace-nowrap"><span aria-hidden className="size-[7px] rounded-full bg-gm-yellow" /><span className="flex-1 text-muted-foreground">Cobrado</span><span className="gm-tnum font-bold">{plata(a.total)}</span></div>
-                  {a.anterior !== null && <div className="flex items-center gap-2 whitespace-nowrap"><span aria-hidden className="size-[7px] rounded-full bg-[#A59A8A]" /><span className="flex-1 text-muted-foreground">Antes</span><span className="gm-tnum">{plata(a.anterior)}</span></div>}
+                  <div className="flex items-center gap-2 whitespace-nowrap"><span aria-hidden className="size-[7px] rounded-full bg-gm-yellow" /><span className="flex-1 text-muted-foreground">{serie}</span><span className="gm-tnum font-bold">{formato(a.total)}</span></div>
+                  {a.anterior !== null && <div className="flex items-center gap-2 whitespace-nowrap"><span aria-hidden className="size-[7px] rounded-full bg-[#A59A8A]" /><span className="flex-1 text-muted-foreground">Antes</span><span className="gm-tnum">{formato(a.anterior)}</span></div>}
                 </div>
               </>}
             </div>

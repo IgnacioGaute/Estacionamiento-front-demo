@@ -3,6 +3,8 @@ export type FrequentCustomer = {
   licensePlateOriginal: string;
   lastNameCustomer: string | null;
   phoneCustomer: string | null;
+  // DNI: el dato de contacto que pide la playa gratuita en lugar del teléfono.
+  documentoCustomer?: string | null;
   vehicleType: string;
   visits: number;
   firstVisit: string;

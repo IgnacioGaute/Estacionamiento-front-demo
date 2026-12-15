@@ -122,12 +122,16 @@ export function EntryByPlateDialog({
     },
   });
 
+  // El contacto que guarda cada modalidad: WhatsApp con cobro, DNI en la gratuita.
+  const campoContacto = gratuita ? 'documentoCustomer' : 'phoneCustomer';
+  const contactoDe = (customer: FrequentCustomer) => (gratuita ? customer.documentoCustomer : customer.phoneCustomer) ?? '';
+
   const chooseFrequent = (customer: FrequentCustomer, automatic = false) => {
     setSelectedFrequent(customer);
     setFrequentQuery(customer.licensePlateOriginal);
     form.setValue('licensePlate', customer.licensePlateOriginal, { shouldValidate: true });
     if (!automatic || !form.getValues('lastNameCustomer')) form.setValue('lastNameCustomer', customer.lastNameCustomer ?? '');
-    if (!automatic || !form.getValues('phoneCustomer')) form.setValue('phoneCustomer', customer.phoneCustomer ?? '');
+    if (!automatic || !form.getValues(campoContacto)) form.setValue(campoContacto, contactoDe(customer));
     if (!automatic || !form.getFieldState('vehicleType').isDirty) form.setValue('vehicleType', customer.vehicleType);
     setFrequentCustomers([]);
   };
@@ -203,7 +207,8 @@ export function EntryByPlateDialog({
           setSelectedFrequent(exact);
           form.setValue('licensePlate', exact.licensePlateOriginal, { shouldValidate: true });
           if (!form.getValues('lastNameCustomer')) form.setValue('lastNameCustomer', exact.lastNameCustomer ?? '');
-          if (!form.getValues('phoneCustomer')) form.setValue('phoneCustomer', exact.phoneCustomer ?? '');
+          const campo = gratuita ? 'documentoCustomer' : 'phoneCustomer';
+          if (!form.getValues(campo)) form.setValue(campo, (gratuita ? exact.documentoCustomer : exact.phoneCustomer) ?? '');
           if (!form.getFieldState('vehicleType').isDirty) form.setValue('vehicleType', exact.vehicleType);
           setFrequentCustomers([]);
         } else setFrequentCustomers(data);
@@ -214,12 +219,12 @@ export function EntryByPlateDialog({
       }
     }, 250);
     return () => { current = false; clearTimeout(timer); };
-  }, [open, method, frequentQuery, selectedFrequent, form]);
+  }, [open, method, frequentQuery, selectedFrequent, form, gratuita]);
 
   const changeQuery = (query: string) => {
     if (selectedFrequent) {
       if (form.getValues('lastNameCustomer') === (selectedFrequent.lastNameCustomer ?? '')) form.setValue('lastNameCustomer', '');
-      if (form.getValues('phoneCustomer') === (selectedFrequent.phoneCustomer ?? '')) form.setValue('phoneCustomer', '');
+      if (form.getValues(campoContacto) === contactoDe(selectedFrequent)) form.setValue(campoContacto, '');
     }
     setSelectedFrequent(null);
     setFrequentCustomers([]);
@@ -583,7 +588,7 @@ export function EntryByPlateDialog({
                 <div className="space-y-2">
                   <FormField control={form.control} name="licensePlate" render={({ field }) => (
                     <FormItem className="space-y-2">
-                      <FormLabel className={etiqueta}>Patente, apellido o teléfono</FormLabel>
+                      <FormLabel className={etiqueta}>{gratuita ? 'Patente, apellido o DNI' : 'Patente, apellido o teléfono'}</FormLabel>
                       <div className="flex gap-2">
                         <div className="relative min-w-0 flex-1">
                           <FormControl>

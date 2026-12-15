@@ -66,6 +66,19 @@ export function estadiaLargaVencida(r: TicketRegistrationForDay) {
   return dueDate.getTime() <= Date.now();
 }
 
+const DIAS_CORTOS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+// El vencimiento con su hora: «hoy 08:47», «mañana 08:47», «ayer 08:47» o «lun 12/10 08:47». Vence a
+// la hora en que empezó, así que «hoy» solo no dice si ya pasó.
+export function venceCorto(fecha: Date, ahora: number) {
+  const f = dayjs(fecha).tz(TZ);
+  const hoy = dayjs(ahora).tz(TZ);
+  const dia = f.isSame(hoy, 'day') ? 'hoy'
+    : f.isSame(hoy.add(1, 'day'), 'day') ? 'mañana'
+      : f.isSame(hoy.subtract(1, 'day'), 'day') ? 'ayer'
+        : `${DIAS_CORTOS[f.day()]} ${f.format('DD/MM')}`;
+  return `${dia} ${f.format('HH:mm')}`;
+}
+
 export const UNIDAD_ESTADIA_LARGA: Record<TicketTimeType, string> = {
   DIA: 'Día',
   SEMANA: 'Semana',

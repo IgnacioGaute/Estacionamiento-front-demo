@@ -18,6 +18,8 @@ jest.mock('@/lib/toast', () => ({ toast: { success: jest.fn(), error: jest.fn() 
 // «Corregir registro» elimina con estas acciones (del servidor).
 jest.mock('@/actions/tickets/eliminar-estadia.action', () => ({ eliminarEstadiaAction: jest.fn() }));
 jest.mock('@/actions/tickets/corregir-pase.action', () => ({ eliminarPaseAction: jest.fn() }));
+// Corregir registro ofrece el tipo de vehículo con los tipos de la playa.
+jest.mock('@/actions/tickets/vehicle-types.action', () => ({ cargarTiposDeVehiculoAction: () => Promise.resolve({ tipos: [] }) }));
 // Con la suite completa corriendo en paralelo, cargar y revisar la operación puede tardar más de 1 s.
 configure({ asyncUtilTimeout: 4000 });
 jest.setTimeout(15000);
@@ -99,6 +101,22 @@ test('arranca en hoy y en mi turno, con el resumen y las cantidades del servidor
   fireEvent.click(await screen.findByRole('button', { name: 'Ver 20 más' }));
   await waitFor(() => expect(jest.mocked(historialMovimientosAction).mock.calls.length).toBe(llamadas + 1));
   expect(ultimaConsulta()).toMatchObject({ page: 2 });
+});
+
+test('en la playa gratuita las salidas no muestran plata, ni las de antes del cambio ni «Sin cobro»', async () => {
+  jest.mocked(historialMovimientosAction).mockResolvedValue(respuesta([
+    // Cobrada cuando la playa todavía cobraba.
+    fila({ duracion: 130, patente: 'AB123CD' }),
+    // Salida gratuita.
+    fila({ id: 'S:reg-4', registrationId: 'reg-4', identificacion: 'AE444KL', patente: 'AE444KL', duracion: 45, importe: 0, medios: null, recibido: null, vuelto: null }),
+  ], 2));
+  montar({ cobro: false, turnos: false, comprobantes: false });
+  const vieja = await screen.findByRole('button', { name: /^Salida de AB123CD/ });
+  expect(vieja).not.toHaveTextContent('$');
+  expect(vieja).toHaveTextContent('Estuvo 2 h 10 min · Ana');
+  expect(vieja).not.toHaveTextContent('entregó');
+  const gratis = screen.getByRole('button', { name: /^Salida de AE444KL/ });
+  expect(gratis).not.toHaveTextContent('Sin cobro');
 });
 
 test('período, tipo, búsqueda y «Más filtros» viajan al servidor; «Para revisar» filtra las pendientes', async () => {

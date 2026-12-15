@@ -41,7 +41,7 @@ async function open() {
   render(<EntryByPlateDialog />);
   fireEvent.click(screen.getByRole('button', { name: /Registrar entrada/ }));
   await screen.findByRole('radio', { name: 'Auto' });
-  return screen.getByLabelText('Patente, apellido o teléfono');
+  return screen.getByLabelText(tenant.cobroHabilitado ? 'Patente, apellido o teléfono' : 'Patente, apellido o DNI');
 }
 
 test('un solo campo busca frecuentes y permite editar los datos y el vehículo antes de confirmar', async () => {
@@ -108,6 +108,21 @@ test('la foto del escaneo sugiere el tipo y el modelo, sin pisar el modelo escri
   await act(async () => responder({ vehicleType: 'AUTO', modelo: 'Fiat Strada' }));
   expect(screen.getByRole('radio', { name: 'Auto' })).toHaveAttribute('aria-checked', 'true');
   expect(screen.getByLabelText('Modelo del vehículo')).toHaveValue('Honda Wave 110');
+});
+
+test('en la playa gratuita se busca por DNI y el frecuente trae su DNI, no el teléfono', async () => {
+  tenant.cobroHabilitado = false;
+  jest.mocked(getFrequentCustomersAction).mockResolvedValue([{ ...customer, documentoCustomer: '30123456' }]);
+  const input = await open();
+  expect(screen.queryByLabelText('Patente, apellido o teléfono')).not.toBeInTheDocument();
+  fireEvent.change(input, { target: { value: '3012' } });
+  await waitFor(() => expect(getFrequentCustomersAction).toHaveBeenCalledWith(expect.objectContaining({ search: '3012' })));
+  fireEvent.click(await screen.findByRole('button', { name: /AB123CD.*Pérez/ }));
+  expect(screen.getByLabelText('DNI')).toHaveValue('30123456');
+  expect(screen.queryByLabelText('WhatsApp')).not.toBeInTheDocument();
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Registrar entrada/ }));
+  await waitFor(() => expect(createRegistrationByPlateAction).toHaveBeenCalledWith(expect.objectContaining({ documentoCustomer: '30123456' })));
+  expect(jest.mocked(createRegistrationByPlateAction).mock.calls[0][0]).not.toHaveProperty('phoneCustomer', '5491112345678');
 });
 
 test('en la playa gratuita también se detecta el vehículo', async () => {

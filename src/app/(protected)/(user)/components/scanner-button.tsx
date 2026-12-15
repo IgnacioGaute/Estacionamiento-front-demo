@@ -65,6 +65,10 @@ export default function ScannerButton({
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (event.ctrlKey || event.altKey || event.metaKey) return;
+      // El lector tipea caracteres de un código y Enter. Tab, flechas, Escape y el espacio son de
+      // quien navega con teclado: si los tomara, cada Tab devolvía el foco al campo oculto y no se
+      // podía salir de él.
+      if (event.key.length !== 1 || event.key === ' ') return;
       if (target !== inputRef.current && target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
       if (document.querySelector('[role="dialog"][data-state="open"]')) return;
       const dialogIsOpen = isDialogOpen || dialogOpen || !!closeId || manualInputVisible;
@@ -174,8 +178,12 @@ export default function ScannerButton({
               e.currentTarget.value = "";
             }
           }}
+          // Fuera del orden de Tab y con nombre: recibe el foco por código, así que no puede estar
+          // oculto para los lectores de pantalla.
+          tabIndex={-1}
+          aria-label="Lector de tickets"
+          autoComplete="off"
           className="absolute h-0 w-0 opacity-0 pointer-events-none"
-          aria-hidden
         />
         <CloseTicketPanel open={!!closeId} initialRegistrationId={closeId} origen="TARJETA" onOpenChange={(open) => { if (!open) setCloseId(null); }} onSuccess={onTicketRegistered} />
         <OpenScannerDialog
@@ -245,8 +253,10 @@ export default function ScannerButton({
               e.currentTarget.value = '';
             }
           }}
+          tabIndex={-1}
+          aria-label="Lector de tickets"
+          autoComplete="off"
           className="absolute h-0 w-0 opacity-0 pointer-events-none"
-          aria-hidden
         />
       )}
 

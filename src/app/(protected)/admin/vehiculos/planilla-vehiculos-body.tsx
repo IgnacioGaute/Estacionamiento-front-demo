@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
-import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
 import { CalendarDays, Download, FileText, Inbox, Search } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
@@ -17,7 +16,6 @@ import { cn } from '@/lib/utils';
 import { formatEstadia } from '@/utils/estadia';
 import { planillaVehiculosAction } from '@/actions/tickets/planilla-vehiculos.action';
 import { useTenant } from '@/components/tenant-provider';
-import { generarPdfVehiculos } from '@/utils/generate-vehiculos-pdf';
 import { TariffSelect } from '../tarifas/tariff-select';
 import {
   CabeceraTabla, ChapaVehiculo, ChipFiltro, EtiquetaTipo, Iniciales, LeyendaTramos, Permanencia, PieTabla, SelectorSegmentado,
@@ -83,11 +81,12 @@ export function PlanillaVehiculosBody() {
     return filas;
   };
 
-  // El PDF: un informe para imprimir o mandar, con los filtros en el encabezado.
+  // El PDF: un informe para imprimir o mandar, con los filtros en el encabezado. pdf-lib y xlsx se
+  // cargan recién al exportar: juntos duplicaban lo que bajaba la pantalla para mostrar la planilla.
   const exportarPdf = async () => {
     setExportando('pdf');
     try {
-      const filas = await todasLasFilas();
+      const [filas, { generarPdfVehiculos }] = await Promise.all([todasLasFilas(), import('@/utils/generate-vehiculos-pdf')]);
       if (!filas) return;
       const playa = context.playas.find((p) => p.id === playaId);
       const filtrosEnPalabras = [
@@ -118,7 +117,7 @@ export function PlanillaVehiculosBody() {
   const exportar = async () => {
     setExportando('excel');
     try {
-      const filas = await todasLasFilas();
+      const [filas, XLSX] = await Promise.all([todasLasFilas(), import('xlsx')]);
       if (!filas) return;
       const hoja = XLSX.utils.json_to_sheet(filas.map((f) => ({
         'Vehículo': f.vehiculo,

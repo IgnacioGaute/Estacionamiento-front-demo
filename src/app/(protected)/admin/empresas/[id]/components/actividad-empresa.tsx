@@ -179,10 +179,10 @@ const ACCIONES: Record<
     detalle: (d) => `${d.patente ? `${d.patente}: ` : ""}entró ${d.entrada ?? "?"} (figuraba ${d.entradaAnterior ?? "?"})`,
   },
   ESTADIA_DATOS_CORREGIDOS: {
-    texto: "Corrigió la patente o el tipo de una estadía",
+    texto: "Corrigió los datos de una estadía",
     categoria: "tarifas",
     Icono: Pencil,
-    detalle: (d) => [d.patenteAnterior && d.patente && d.patenteAnterior !== d.patente ? `patente ${d.patenteAnterior} → ${d.patente}` : d.patente, d.tipoAnterior && d.tipo && d.tipoAnterior !== d.tipo ? `tipo ${d.tipoAnterior} → ${d.tipo}` : null].filter(Boolean).join(" · "),
+    detalle: (d) => [d.patenteAnterior && d.patente && d.patenteAnterior !== d.patente ? `patente ${d.patenteAnterior} → ${d.patente}` : d.patente, d.tipoAnterior && d.tipo && d.tipoAnterior !== d.tipo ? `tipo ${d.tipoAnterior} → ${d.tipo}` : null, d.datosCorregidos ? `datos: ${d.datosCorregidos}` : null].filter(Boolean).join(" · "),
   },
   PASE_CORREGIDO: {
     texto: "Corrigió una estadía por día, semana o mes",

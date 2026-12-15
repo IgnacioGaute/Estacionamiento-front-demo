@@ -9,12 +9,12 @@ import Link from 'next/link';
 import { getHourlyActivity } from '@/services/dashboard.service';
 import { panelResumen } from '@/services/operaciones.service';
 import { getDeudoresAction } from '@/actions/cuentas/cuentas.action';
-import { HourlyActivityAreaChart } from './components/hourly-activity-area-chart';
 import { PageHeader } from '@/components/page-header';
 import { PageTour } from '@/components/page-tour';
 import { exigirTickets, modalidadActual } from '@/lib/modalidad.server';
 import type { CompararPanel, VerPanel } from '@/types/panel.type';
 import { PanelCliente } from './panel/panel-cliente';
+import { PanelGratuito } from './panel/panel-gratuito';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -26,11 +26,17 @@ const TOUR_STEPS = [
   { key: 'dias', selector: '[data-tour="panel-dias"]', title: 'Tus días', desc: 'Cada cuadradito es un día de las últimas 20 semanas: más amarillo, más cobrado. Tocá uno para ver ese día.', radius: 24 },
   { key: 'pagos', selector: '[data-tour="panel-pagos"]', title: 'Cómo te pagaron', desc: 'Efectivo, transferencia y QR en el período elegido.', radius: 24 },
 ];
+const [TOUR_FILTROS, , TOUR_ADENTRO] = TOUR_STEPS;
+const TOUR_GRATUITO = [
+  TOUR_FILTROS,
+  { key: 'entradas', selector: '[data-tour="panel-entradas"]', title: 'Las entradas', desc: 'Cuántos autos entraron en el período y cuánto cambió. Pasá el mouse por la curva para ver cada día (o cada hora, si elegiste un solo día).', radius: 24 },
+  TOUR_ADENTRO,
+];
 
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ desde?: string; hasta?: string; comparar?: string; ver?: string; hourlyDate?: string }>;
+  searchParams: Promise<{ desde?: string; hasta?: string; comparar?: string; ver?: string }>;
 }) {
   // El panel se arma con estadías (lo cobrado, autos adentro, el calendario): una playa solo de
   // cocheras mensuales no lo tiene.
@@ -38,32 +44,35 @@ export default async function DashboardPage({
   const params = await searchParams;
   const argentinaNow = dayjs().tz('America/Argentina/Buenos_Aires');
 
-  // Playa gratuita: sin recaudación, ingresos ni medios de pago. Queda el movimiento de vehículos.
-  if ((await modalidadActual()) === 'GRATUITO') {
-    const hourlyDate = params.hourlyDate ?? argentinaNow.format('YYYY-MM-DD');
-    const hourly = await getHourlyActivity(hourlyDate);
-    return (
-      <div className="gm-noise container mx-auto px-4 py-4 sm:p-6">
-        <PageHeader
-          breadcrumb={['Estacionamiento', 'Administración', 'Panel']}
-          title="Panel"
-          description="Playa en modalidad gratuita: entradas y salidas de vehículos, sin importes."
-          className="mb-6"
-        />
-        <div className="mb-4">
-          <HourlyActivityAreaChart data={hourly} date={hourlyDate} />
-        </div>
-        <Link href="/admin/vehiculos" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-4 text-sm font-semibold transition-colors hover:border-gm-yellow/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gm-yellow">
-          Ver la planilla de vehículos
-        </Link>
-      </div>
-    );
-  }
-
   // Por defecto, este mes comparado con los mismos días del período anterior.
   const comparar: CompararPanel = params.comparar === 'anio' || params.comparar === 'no' ? params.comparar : 'anterior';
   const desde = params.desde ?? argentinaNow.startOf('month').format('YYYY-MM-DD');
   const hasta = params.hasta ?? argentinaNow.format('YYYY-MM-DD');
+
+  // Playa gratuita: el mismo panel con el movimiento de vehículos en vez de lo cobrado. Un solo día
+  // se dibuja hora por hora con la actividad de ese día.
+  if ((await modalidadActual()) === 'GRATUITO') {
+    const [resultado, actividad] = await Promise.all([
+      panelResumen({ desde, hasta, comparar }),
+      desde === hasta ? getHourlyActivity(desde).catch(() => null) : Promise.resolve(null),
+    ]);
+    const porHora = actividad ? Array.from({ length: 24 }, (_, h) => actividad.hours.find((x) => x.hour === h)?.entries ?? 0) : null;
+    return (
+      <div className="container mx-auto px-4 py-4 sm:p-6">
+        <PageHeader
+          breadcrumb={['Estacionamiento', 'Administración', 'Panel']}
+          title="Panel"
+          description="Así viene tu playa."
+          className="mb-5"
+          actions={<PageTour steps={TOUR_GRATUITO} />}
+        />
+        {resultado.data
+          ? <PanelGratuito panel={resultado.data} comparar={comparar} ver={params.ver as VerPanel | undefined} porHora={porHora} />
+          : <ErrorPanel mensaje={resultado.error} />}
+      </div>
+    );
+  }
+
   const [resultado, deudores] = await Promise.all([
     panelResumen({ desde, hasta, comparar }),
     getDeudoresAction().catch(() => null),
@@ -80,10 +89,16 @@ export default async function DashboardPage({
       />
       {resultado.data
         ? <PanelCliente panel={resultado.data} comparar={comparar} ver={params.ver as VerPanel | undefined} deudores={deudores?.data ?? null} />
-        : <div role="alert" className="space-y-3 rounded-2xl border border-destructive/40 p-5">
-            <p className="font-semibold">{resultado.error}</p>
-            <Link href="/admin/dashboard" className="inline-flex min-h-10 items-center rounded-full border border-border px-4 text-sm font-semibold hover:border-gm-yellow/40">Volver al período de este mes</Link>
-          </div>}
+        : <ErrorPanel mensaje={resultado.error} />}
+    </div>
+  );
+}
+
+function ErrorPanel({ mensaje }: { mensaje?: string }) {
+  return (
+    <div role="alert" className="space-y-3 rounded-2xl border border-destructive/40 p-5">
+      <p className="font-semibold">{mensaje}</p>
+      <Link href="/admin/dashboard" className="inline-flex min-h-10 items-center rounded-full border border-border px-4 text-sm font-semibold hover:border-gm-yellow/40">Volver al período de este mes</Link>
     </div>
   );
 }

@@ -82,6 +82,13 @@ export function vistaPorDefecto(dias: number): VerPanel {
 
 export type Balde = { clave: string; etiqueta: string; corta: string; total: number; anterior: number | null };
 
+const dosCifras = (h: number) => String(h).padStart(2, '0');
+// A qué grupo va un día: él mismo, el lunes de su semana o su mes.
+const claveDe = (fecha: string, ver: VerPanel) => {
+  const f = dayjs(fecha);
+  return ver === 'mes' ? fecha.slice(0, 7) : ver === 'semana' ? f.subtract((f.day() + 6) % 7, 'day').format('YYYY-MM-DD') : fecha;
+};
+
 export function agrupar(p: PanelResumen, ver: VerPanel): Balde[] {
   const anterior = p.cobrado.anterior;
   if (ver === 'hora' && p.cobrado.porHora) {
@@ -108,4 +115,38 @@ export function agrupar(p: PanelResumen, ver: VerPanel): Balde[] {
     if (ver === 'semana') return { ...g, etiqueta: `Semana del ${diaCorto(primero)} al ${diaCorto(ultimo)}`, corta: `${a.date()}–${b.date()} ${MESES[b.month()]}` };
     return { ...g, etiqueta: diaLargo(primero), corta: p.rango.dias <= 8 ? `${DIAS_CORTOS[a.day()]} ${a.date()}` : diaCorto(primero) };
   });
+}
+
+// ── Contar estadías ────────────────────────────────────────────────────────────
+
+// Las entradas del período en los mismos grupos que lo cobrado: es la curva principal de la playa
+// gratuita. Un solo día va hora por hora con la actividad de ese día (`porHora`, 24 valores). El
+// panel no trae las entradas del período comparado por tramo: sin línea gris, la comparación queda
+// en el total.
+export function agruparEntradas(p: PanelResumen, ver: VerPanel, porHora: number[] | null): Balde[] {
+  if (ver === 'hora') {
+    const hasta = p.rango.desde === p.hoy.fecha ? p.hoy.horaActual : 23;
+    return (porHora ?? []).slice(0, hasta + 1).map((total, h) => ({
+      clave: String(h), etiqueta: `${dosCifras(h)}:00 a ${dosCifras(h + 1)}:00`, corta: `${dosCifras(h)} h`, total, anterior: null,
+    }));
+  }
+  const entradas = new Map<string, number>();
+  for (const d of p.estadias.porDia) entradas.set(claveDe(d.fecha, ver), (entradas.get(claveDe(d.fecha, ver)) ?? 0) + d.entradas);
+  return agrupar(p, ver).map((b) => ({ ...b, total: entradas.get(b.clave) ?? 0, anterior: null }));
+}
+
+// Las estadías del período agrupadas como lo cobrado (por día, semana o mes). Entradas y salidas se
+// suman; el ticket y la duración de un grupo se ponderan por las salidas de cada día.
+export function serieEstadias(p: PanelResumen, ver: VerPanel, campo: 'entradas' | 'salidas' | 'ticketPromedio' | 'duracionPromedio'): { etiqueta: string; valor: number | null }[] {
+  if (ver === 'hora') return [];
+  const etiquetas = new Map(agrupar(p, ver).map((b) => [b.clave, b.etiqueta]));
+  const grupos = new Map<string, { suma: number; peso: number }>();
+  for (const d of p.estadias.porDia) {
+    const clave = claveDe(d.fecha, ver);
+    const g = grupos.get(clave) ?? { suma: 0, peso: 0 };
+    if (campo === 'entradas' || campo === 'salidas') { g.suma += d[campo]; g.peso = 1; }
+    else if (d[campo] !== null) { g.suma += (d[campo] ?? 0) * d.salidas; g.peso += d.salidas; }
+    grupos.set(clave, g);
+  }
+  return [...grupos.entries()].map(([clave, g]) => ({ etiqueta: etiquetas.get(clave) ?? clave, valor: g.peso ? Math.round(g.suma / g.peso) : null }));
 }

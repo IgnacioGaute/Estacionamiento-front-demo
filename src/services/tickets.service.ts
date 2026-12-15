@@ -805,7 +805,12 @@ export async function corregirEntrada(id: string, entrada: string): Promise<{ su
 
 // La patente o el tipo de vehículo cargados mal, desde el cobro: devuelve el cobro recalculado con
 // la tarifa del tipo elegido. `code` DUPLICATE_ACTIVE_PLATE si la patente ya está adentro en otra.
-export async function corregirDatosEstadia(id: string, cambios: { licensePlate?: string; vehicleType?: string }): Promise<{ summary?: ResumenSalida; error?: string; code?: string }> {
+// Lo que se corrige de una estadía abierta. En los datos del cliente, un texto vacío los borra.
+export type CambiosEstadia = {
+  licensePlate?: string; vehicleType?: string;
+  lastNameCustomer?: string; phoneCustomer?: string; documentoCustomer?: string; modeloVehiculo?: string;
+};
+export async function corregirDatosEstadia(id: string, cambios: CambiosEstadia): Promise<{ summary?: ResumenSalida; error?: string; code?: string }> {
   const response = await fetch(`${BASE_URL}/tickets/registrations/${id}/datos`, {
     method: 'PATCH', headers: await getAuthHeaders(), body: JSON.stringify(cambios),
   });

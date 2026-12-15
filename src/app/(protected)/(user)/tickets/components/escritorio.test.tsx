@@ -5,11 +5,13 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 import type { TicketRegistration } from '@/types/ticket-registration.type';
-import { BuscadorRapido, TableroPlaya } from './escritorio';
+import { BuscadorRapido, TableroPlaya, UltimosMovimientos } from './escritorio';
 
 // La lista con desplazamiento usa IntersectionObserver, que jsdom no tiene: acá alcanza con sus hijos.
 // useTenant vive junto a la acción de contexto (next-auth): se simula con una playa con cobro.
-jest.mock('@/components/tenant-provider', () => ({ useTenant: () => ({ cobroHabilitado: true }) }));
+const tenant = { cobroHabilitado: true };
+jest.mock('@/components/tenant-provider', () => ({ useTenant: () => tenant }));
+beforeEach(() => { tenant.cobroHabilitado = true; });
 jest.mock('@/components/animated-scroll-list', () => ({
   AnimatedScrollList: ({ children, label }: { children: React.ReactNode; label: string }) => <div role="region" aria-label={label}>{children}</div>,
 }));
@@ -113,4 +115,31 @@ test('el tablero reparte por hace cuánto entraron y el filtro deja solo a los q
   );
   expect(within(columna('Menos de 1 h')).queryAllByRole('button')).toHaveLength(0);
   expect(within(columna('De 1 a 4 h')).getAllByRole('button')).toHaveLength(1);
+});
+
+test('con solo «Todos» no hay filtro que elegir: el selector aparece cuando alguien se pasó', () => {
+  tenant.cobroHabilitado = false;
+  const sinAviso = activos.filter((r) => r.id !== 'aa874');
+  const props = { ahora, diaActivos: [], esDiaVencido: () => false, filtro: 'todos' as const, onFiltro: jest.fn(), onCobrar: jest.fn(), onAbrirDia: jest.fn() };
+  const { rerender } = render(<TableroPlaya activos={sinAviso} {...props} />);
+  expect(screen.queryByRole('radiogroup', { name: 'Filtrar el tablero' })).not.toBeInTheDocument();
+  // En la playa gratuita no hay columna de estadías largas.
+  expect(screen.queryByRole('region', { name: 'Estadías largas' })).not.toBeInTheDocument();
+  rerender(<TableroPlaya activos={activos} {...props} />);
+  expect(screen.getByRole('radio', { name: /Tiempo superado · 1/ })).toBeInTheDocument();
+});
+
+test('en la playa gratuita Últimos movimientos no muestra importes, ni de estadías anteriores al cambio', () => {
+  // Una salida con cobro de antes de pasar a gratuita y una gratuita.
+  const salidas = [
+    registro('vieja', '10:00:00', { licensePlateOriginal: 'AA111AA', departureDay: '2026-10-07', departureTime: '11:00:00', price: 1000, modalidad: 'CON_COBRO' }),
+    registro('nueva', '12:00:00', { licensePlateOriginal: 'BB222BB', departureDay: '2026-10-07', departureTime: '12:30:00', modalidad: 'GRATUITO' }),
+  ];
+  const props = { registros: salidas, ahora, comprobantes: false, onComprobante: jest.fn(), onTodos: jest.fn() };
+  const { rerender } = render(<UltimosMovimientos {...props} />);
+  expect(screen.getByText(/Salida · \$\s?1\.000/)).toBeInTheDocument();
+  tenant.cobroHabilitado = false;
+  rerender(<UltimosMovimientos {...props} />);
+  expect(screen.queryByText(/\$/)).not.toBeInTheDocument();
+  expect(screen.getAllByText('Salida')).toHaveLength(2);
 });

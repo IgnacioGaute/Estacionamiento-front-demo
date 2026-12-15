@@ -119,9 +119,12 @@ function estadoDe(f: MovimientoHistorial) {
 }
 
 // Lo que se lee debajo del título: cuánto estuvo, quién, el vehículo y lo que entregó el cliente.
-function detalleDe(f: MovimientoHistorial, vehiculo: string | null) {
+// `cobro`: la playa cobra hoy. En una gratuita no se muestra plata, ni la de estadías anteriores al
+// cambio de modalidad (siguen guardadas y vuelven a verse si la playa vuelve a cobrar).
+function detalleDe(f: MovimientoHistorial, vehiculo: string | null, cobro: boolean) {
   const efectivo = (f.medios?.CASH ?? 0) > 0;
-  const recibido = f.recibido != null ? `entregó ${formatImporte(f.recibido)} · vuelto ${formatImporte(f.vuelto ?? 0)}`
+  const recibido = !cobro ? null
+    : f.recibido != null ? `entregó ${formatImporte(f.recibido)} · vuelto ${formatImporte(f.vuelto ?? 0)}`
     : efectivo && ['SALIDA', 'ANTICIPO', 'COBRO_PARCIAL'].includes(f.tipo) ? 'sin informar con cuánto pagó' : null;
   const partes: (string | null | undefined)[] =
     f.tipo === 'SALIDA' ? [f.duracion != null ? `Estuvo ${formatEstadia(f.duracion)}` : null, f.operador, recibido]
@@ -389,7 +392,7 @@ export function MovimientosHistorial({ today, isAdmin, turnos, cobro, comprobant
                 </h2>
                 <ul className="overflow-hidden rounded-[18px] border border-gm-line bg-card">
                   {g.filas.map((f, i) => (
-                    <FilaMovimiento key={f.id} f={f} primero={i === 0} variosDias={variosDias} vehiculo={nombreVehiculo(f.vehiculo)} onAbrir={() => abrir(f)} />
+                    <FilaMovimiento key={f.id} f={f} primero={i === 0} variosDias={variosDias} vehiculo={nombreVehiculo(f.vehiculo)} cobro={cobro} onAbrir={() => abrir(f)} />
                   ))}
                 </ul>
               </section>
@@ -533,12 +536,12 @@ function ResumenPeriodo({ resumen, cobro, onRevisar }: { resumen: ResumenHistori
   );
 }
 
-function FilaMovimiento({ f, primero, variosDias, vehiculo, onAbrir }: { f: MovimientoHistorial; primero: boolean; variosDias: boolean; vehiculo: string | null; onAbrir: () => void }) {
+function FilaMovimiento({ f, primero, variosDias, vehiculo, cobro, onAbrir }: { f: MovimientoHistorial; primero: boolean; variosDias: boolean; vehiculo: string | null; cobro: boolean; onAbrir: () => void }) {
   const Icono = ICONO[f.tipo];
-  const plata = f.importe != null && f.importe !== 0;
+  const plata = cobro && f.importe != null && f.importe !== 0;
   const titulo = tituloDe(f);
   const estado = estadoDe(f);
-  const detalle = detalleDe(f, vehiculo);
+  const detalle = detalleDe(f, vehiculo, cobro);
   const hora = variosDias ? fechaHora(f.fecha) : horaDe(f.fecha);
   const medios = MEDIOS.filter((m) => f.medios?.[m.id]);
   return (
@@ -563,7 +566,7 @@ function FilaMovimiento({ f, primero, variosDias, vehiculo, onAbrir }: { f: Movi
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1.5">
           {plata ? <span className="gm-mono text-[15px] font-bold sm:text-base">{f.importe! < 0 ? '−' : ''}{formatImporte(Math.abs(f.importe!))}</span>
-            : f.tipo === 'SALIDA' ? <span className="text-[13px] text-muted-foreground">Sin cobro</span> : null}
+            : cobro && f.tipo === 'SALIDA' ? <span className="text-[13px] text-muted-foreground">Sin cobro</span> : null}
           {plata && medios.length > 0 && (
             <span className="hidden gap-1.5 sm:flex">
               {medios.map((m) => (

@@ -17,6 +17,10 @@ jest.mock('@/actions/operaciones/operaciones.action', () => ({
 jest.mock('@/lib/toast', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('@/actions/tickets/eliminar-estadia.action', () => ({ eliminarEstadiaAction: jest.fn() }));
 jest.mock('@/actions/tickets/corregir-pase.action', () => ({ eliminarPaseAction: jest.fn() }));
+// «Tipo de vehículo» muestra los tipos de la playa.
+jest.mock('@/actions/tickets/vehicle-types.action', () => ({
+  cargarTiposDeVehiculoAction: () => Promise.resolve({ tipos: [{ code: 'AUTO', name: 'Auto', enabled: true }, { code: 'CAMIONETA', name: 'Camioneta', enabled: true }] }),
+}));
 // Con la suite completa corriendo en paralelo, cargar y revisar la operación puede tardar más de 1 s.
 configure({ asyncUtilTimeout: 4000 });
 jest.setTimeout(15000);
@@ -141,6 +145,28 @@ test('si la operación cambió mientras se corregía, la vuelve a cargar y pide 
   expect(detalleOperacionAction).toHaveBeenCalledTimes(2);
   // Vuelve a los datos, con lo escrito.
   expect(screen.getByLabelText('Patente correcta')).toHaveValue('AB124CD');
+});
+
+test('tipo de vehículo: arranca en el que figura, pide otro y manda el código', async () => {
+  jest.mocked(previsualizarCorreccionAction).mockResolvedValue({ data: previa('APLICADA', ['Antes: Auto.', 'Después: Camioneta.']) });
+  jest.mocked(corregirAction).mockResolvedValue({ data: { ...guardada('APLICADA'), tipo: 'TIPO_VEHICULO' } as Correccion });
+  abrir();
+  fireEvent.click(await screen.findByRole('button', { name: /^Tipo de vehículo.*Se cargó otro tipo/ }));
+  expect(await screen.findByRole('radio', { name: 'Auto' })).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByText(/Figura:/)).toHaveTextContent('Figura: Auto');
+  fireEvent.click(screen.getByRole('button', { name: 'Se eligió otro tipo' }));
+  expect(primario()).toHaveTextContent('Es el mismo tipo que figura');
+  fireEvent.click(screen.getByRole('radio', { name: 'Camioneta' }));
+  fireEvent.click(primario());
+  await waitFor(() => expect(previsualizarCorreccionAction).toHaveBeenCalledWith(expect.objectContaining({ tipo: 'TIPO_VEHICULO', vehicleType: 'CAMIONETA', registrationId: 'reg-1' })));
+  await confirmarResumen();
+  await waitFor(() => expect(corregirAction).toHaveBeenCalledWith(expect.objectContaining({ tipo: 'TIPO_VEHICULO', vehicleType: 'CAMIONETA' })));
+});
+
+test('tipo de vehículo de una estadía adentro se corrige desde el cobro', async () => {
+  jest.mocked(detalleOperacionAction).mockResolvedValue({ data: estadia({ salida: null }) });
+  abrir();
+  expect(await screen.findByRole('button', { name: /Tipo de vehículo.*Sigue adentro/ })).toBeDisabled();
 });
 
 test('sin respuesta al confirmar se puede reintentar con la misma solicitud', async () => {

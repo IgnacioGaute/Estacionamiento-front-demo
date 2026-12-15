@@ -39,6 +39,7 @@ import type {
   CobroCorregible, Correccion, CorreccionPayload, DetalleOperacion, PrevisualizacionCorreccion, TipoCorreccion, TransferenciasParaCorreccion,
 } from '@/types/operaciones.type';
 import { EfectivoRecibido, faltaDelEfectivo } from './efectivo-recibido';
+import { useVehicleTypes, VehicleTypeButtons } from '@/components/vehicle-type-options';
 // randomUUID solo existe con HTTPS: el mismo generador que los cobros a inquilinos.
 import { nuevoId } from '@/app/(protected)/(user)/renters/components/cuenta/util';
 
@@ -48,6 +49,7 @@ export type VehiculoAdentro = { id: string; identificacion: string; entrada: str
 
 export const TIPOS_CORRECCION: Record<TipoCorreccion, { titulo: string; ayuda: string }> = {
   IDENTIFICACION: { titulo: 'Patente', ayuda: 'Se cargó otra patente' },
+  TIPO_VEHICULO: { titulo: 'Tipo de vehículo', ayuda: 'Se cargó otro tipo' },
   MEDIO_PAGO: { titulo: 'Medio de pago', ayuda: 'Pagó con otro medio' },
   RECIBIDO_VUELTO: { titulo: 'Recibido y vuelto', ayuda: 'Entregó otro importe' },
   VEHICULO: { titulo: 'Vehículo equivocado', ayuda: 'Se cobró la salida de otro' },
@@ -58,6 +60,7 @@ export const TIPOS_CORRECCION: Record<TipoCorreccion, { titulo: string; ayuda: s
 
 const MOTIVOS: Record<TipoCorreccion, string[]> = {
   IDENTIFICACION: ['Error de tipeo', 'La cámara leyó mal'],
+  TIPO_VEHICULO: ['Se eligió otro tipo', 'La detección se equivocó'],
   MEDIO_PAGO: ['Pagó con otro medio', 'Pago mixto mal cargado'],
   RECIBIDO_VUELTO: ['Cargué mal lo que entregó', 'No se había indicado'],
   VEHICULO: ['Elegí otro de la lista'],
@@ -92,12 +95,13 @@ export function opcionesDe(d: DetalleOperacion, isAdmin = false): { tipo: TipoCo
     ];
   }
   if (d.eliminada) {
-    return (['IDENTIFICACION', 'MEDIO_PAGO', 'RECIBIDO_VUELTO', 'VEHICULO', 'ELIMINAR'] as const).map((tipo) => ({ tipo, noDisponible: 'La estadía se eliminó.' }));
+    return (['IDENTIFICACION', 'TIPO_VEHICULO', 'MEDIO_PAGO', 'RECIBIDO_VUELTO', 'VEHICULO', 'ELIMINAR'] as const).map((tipo) => ({ tipo, noDisponible: 'La estadía se eliminó.' }));
   }
   const pagos = propios(d.pagos);
   const corregibles = pagos.filter((p) => p.metodo !== 'MERCADOPAGO' && !p.confirmadoPorMp && restante(p) > 0);
   return [
     { tipo: 'IDENTIFICACION', noDisponible: !d.salida ? 'Sigue adentro: corregila desde Cobrar salida.' : d.identificacion.startsWith('Ticket ') ? 'Es una estadía de tarjeta.' : null },
+    { tipo: 'TIPO_VEHICULO', noDisponible: !d.salida ? 'Sigue adentro: corregilo desde Cobrar salida.' : null },
     { tipo: 'MEDIO_PAGO', noDisponible: !pagos.length ? 'No tiene cobros.' : corregibles.length ? null : 'Mercado Pago confirmó sus cobros o ya se corrigieron.' },
     { tipo: 'RECIBIDO_VUELTO', noDisponible: pagos.some((p) => p.metodo === 'CASH' && restante(p) > 0) ? null : 'No tiene cobros en efectivo.' },
     { tipo: 'VEHICULO', noDisponible: d.salida ? null : 'Todavía no salió.' },
@@ -130,6 +134,9 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
   const [motivo, setMotivo] = useState<string | null>(null);
   const [texto, setTexto] = useState('');
   const [patente, setPatente] = useState('');
+  const [tipoVehiculo, setTipoVehiculo] = useState<string | null>(null);
+  const [tipoValido, setTipoValido] = useState(true);
+  const { types: tiposVehiculo } = useVehicleTypes();
   const [cobroId, setCobroId] = useState<string | null>(null);
   const [importe, setImporte] = useState<number | null>(null);
   const [parcial, setParcial] = useState(false);
@@ -160,7 +167,7 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
 
   useEffect(() => {
     if (!open || !operacion) return;
-    setDetalle(null); setPaso('tipo'); setTipo(null); setMotivo(null); setTexto(''); setPatente('');
+    setDetalle(null); setPaso('tipo'); setTipo(null); setMotivo(null); setTexto(''); setPatente(''); setTipoVehiculo(null);
     setCobroId(null); setImporte(null); setParcial(false); setParcialTexto(''); setOperacionId(null); setTransferencias(null);
     setRecibido(null); setDestinoId(null); setAlcance(null); setBusqueda(''); setResumen(null); setError(''); setSolicitudId('');
     cargar(operacion);
@@ -175,6 +182,8 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
   const elegirTipo = (t: TipoCorreccion) => {
     setTipo(t); setMotivo(t === 'OTRO' ? 'Otro error' : null); setAlcance(null); setError('');
     setCobroId(null); setImporte(null); setParcial(false); setParcialTexto(''); setOperacionId(null); setTransferencias(null); setRecibido(null);
+    // El tipo arranca en el que figura: se toca el correcto.
+    setTipoVehiculo(detalle?.tipo === 'ESTADIA' ? detalle.vehicleType : null);
     // Un solo cobro posible, o el último cobro desde la franja: ese es.
     const posibles = t === 'MEDIO_PAGO'
       ? pagos.filter((p) => p.metodo !== 'MERCADOPAGO' && !p.confirmadoPorMp && restante(p) > 0)
@@ -226,6 +235,10 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
         if (detalle.tipo === 'ESTADIA' && nueva === normalizar(detalle.patente ?? '')) return 'Es la misma patente que figura';
         break;
       }
+      case 'TIPO_VEHICULO':
+        if (!tipoVehiculo || !tipoValido) return 'Elegí el tipo correcto';
+        if (detalle.tipo === 'ESTADIA' && tipoVehiculo === detalle.vehicleType) return 'Es el mismo tipo que figura';
+        break;
       case 'MEDIO_PAGO':
         if (!cobro) return 'Elegí el cobro';
         if (!importe) return parcial ? 'Escribí cuánto fue por el otro medio' : 'Elegí cuánto fue por el otro medio';
@@ -258,6 +271,7 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
       solicitudId, tipo, version: detalle.version, motivo, detalle: texto.trim() || undefined,
       ...(detalle.tipo === 'PASE' ? { paseId: detalle.id } : { registrationId: detalle.id }),
       ...(tipo === 'IDENTIFICACION' ? { patente: patente.trim().toUpperCase() } : {}),
+      ...(tipo === 'TIPO_VEHICULO' && tipoVehiculo ? { vehicleType: tipoVehiculo } : {}),
       ...(tipo === 'MEDIO_PAGO' && cobro ? {
         movimientoId: cobro.id, metodo: cobro.metodo === 'CASH' ? 'TRANSFER' as const : 'CASH' as const, importe: importe ?? undefined,
         ...(operacionId && operacionId !== 'SIN' ? { operacionId } : {}),
@@ -392,6 +406,17 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
                   <input id="corregir-patente" value={patente} maxLength={12} autoCapitalize="characters" autoComplete="off" disabled={pending}
                     onChange={(e) => setPatente(e.target.value.toUpperCase())} className={cn(campo, 'gm-mono uppercase')} />
                   <p className="text-[12px] text-muted-foreground">No cambia el importe ni la tarifa: se cobró lo que correspondía a esa estadía.</p>
+                </div>
+              )}
+
+              {tipo === 'TIPO_VEHICULO' && detalle.tipo === 'ESTADIA' && (
+                <div className="space-y-1.5">
+                  <p className="text-[13px] text-muted-foreground">
+                    Figura: <strong className="text-foreground">{tiposVehiculo.find((t) => t.code === detalle.vehicleType)?.name ?? detalle.vehicleType ?? 'sin tipo'}</strong>
+                  </p>
+                  <p className="text-[13px] font-semibold">Tipo correcto</p>
+                  <VehicleTypeButtons compact value={tipoVehiculo ?? ''} onChange={setTipoVehiculo} disabled={pending} onValidityChange={setTipoValido} />
+                  <p className="text-[12px] text-muted-foreground">No cambia el importe ni la tarifa: se cobró con la tarifa del tipo que figuraba.</p>
                 </div>
               )}
 

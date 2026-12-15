@@ -15,6 +15,8 @@ jest.mock('@/lib/toast', () => ({ toast: { success: jest.fn(), error: jest.fn() 
 // «Corregir registro» elimina con estas acciones (del servidor).
 jest.mock('@/actions/tickets/eliminar-estadia.action', () => ({ eliminarEstadiaAction: jest.fn() }));
 jest.mock('@/actions/tickets/corregir-pase.action', () => ({ eliminarPaseAction: jest.fn() }));
+// Corregir registro ofrece el tipo de vehículo con los tipos de la playa.
+jest.mock('@/actions/tickets/vehicle-types.action', () => ({ cargarTiposDeVehiculoAction: () => Promise.resolve({ tipos: [] }) }));
 // Con la suite completa corriendo en paralelo, cargar y revisar la operación puede tardar más de 1 s.
 configure({ asyncUtilTimeout: 4000 });
 jest.setTimeout(15000);

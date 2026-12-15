@@ -64,6 +64,33 @@ test('cancelar la corrección propuesta deja la patente como entró', () => {
   expect(corregirDatosEstadiaAction).not.toHaveBeenCalled();
 });
 
+test('con datos del cliente se corrigen los que tiene: vacío los borra y no cambia lo que se cobra', async () => {
+  jest.mocked(corregirDatosEstadiaAction).mockResolvedValue({ summary: summary() });
+  const conDatos = { registration: { id: 'reg', vehicleType: 'AUTO', entryMode: 'PLATE', licensePlateOriginal: 'AB123CD', lastNameCustomer: 'Perez', modeloVehiculo: 'Fiat Uno' } } as unknown as CloseSummary;
+  render(<EditarDatosEstadia summary={conDatos} onCorregido={jest.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: /Corregir patente, tipo o datos del cliente/ }));
+  await screen.findByRole('radio', { name: 'Auto' });
+  // Solo los que tiene: sin WhatsApp ni DNI cargados, esos campos no aparecen.
+  expect(screen.getByLabelText('Apellido')).toHaveValue('Perez');
+  expect(screen.getByLabelText('Modelo del vehículo')).toHaveValue('Fiat Uno');
+  expect(screen.queryByLabelText('WhatsApp')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('DNI')).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Apellido'), { target: { value: 'Pérez ' } });
+  fireEvent.change(screen.getByLabelText('Modelo del vehículo'), { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  await waitFor(() => expect(corregirDatosEstadiaAction).toHaveBeenCalledWith('reg', { lastNameCustomer: 'Pérez', modeloVehiculo: '' }));
+});
+
+test('sin patente el apellido no puede quedar vacío', async () => {
+  const sinPatente = { registration: { id: 'reg', vehicleType: 'AUTO', entryMode: 'PLATE', noPlate: true, lastNameCustomer: 'Gómez' } } as unknown as CloseSummary;
+  render(<EditarDatosEstadia summary={sinPatente} onCorregido={jest.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: /Corregir patente, tipo o datos del cliente/ }));
+  await screen.findByRole('radio', { name: 'Auto' });
+  fireEvent.change(screen.getByLabelText('Apellido'), { target: { value: '  ' } });
+  expect(screen.getByText(/el apellido es lo que la identifica/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+});
+
 test('si la propuesta es igual a la patente de la entrada, no abre nada', () => {
   render(<EditarDatosEstadia summary={summary()} onCorregido={jest.fn()} propuesta="AB123CD" />);
   expect(screen.queryByLabelText('Patente')).not.toBeInTheDocument();

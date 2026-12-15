@@ -58,7 +58,7 @@ export type HistorialMovimientos = {
 };
 
 // OTRO ya no se ofrece (lo reemplazó ELIMINAR): queda para las guardadas y las pendientes.
-export type TipoCorreccion = 'IDENTIFICACION' | 'MEDIO_PAGO' | 'RECIBIDO_VUELTO' | 'VEHICULO' | 'OTRO' | 'ELIMINAR';
+export type TipoCorreccion = 'IDENTIFICACION' | 'TIPO_VEHICULO' | 'MEDIO_PAGO' | 'RECIBIDO_VUELTO' | 'VEHICULO' | 'OTRO' | 'ELIMINAR';
 export type EstadoCorreccion = 'APLICADA' | 'PENDIENTE' | 'RECHAZADA';
 
 export type EfectoCorreccion = { lineas?: string[]; efectivo?: number; digital?: number; identificacion?: string; posteriorAlCierre?: boolean };
@@ -173,6 +173,8 @@ export type CorreccionPayload = {
   motivo: string;
   detalle?: string;
   patente?: string;
+  // TIPO_VEHICULO: el tipo correcto.
+  vehicleType?: string;
   movimientoId?: string;
   metodo?: 'CASH' | 'TRANSFER';
   importe?: number;

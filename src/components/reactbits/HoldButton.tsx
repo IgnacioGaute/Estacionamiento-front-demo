@@ -349,7 +349,8 @@ const HoldButton: React.FC<HoldButtonProps> = ({
         </span>
       </span>
       <span id={hintId} className="absolute h-px w-px overflow-hidden whitespace-nowrap [clip-path:inset(50%)]">
-        Press and hold for {Math.round(holdTime / 100) / 10} seconds to confirm
+        {/* La app está en español: el lector de pantalla no puede leer la pista en inglés. */}
+        Mantené presionado {(Math.round(holdTime / 100) / 10).toLocaleString('es-AR')} {Math.round(holdTime / 100) === 10 ? 'segundo' : 'segundos'} para confirmar
       </span>
     </button>
   );

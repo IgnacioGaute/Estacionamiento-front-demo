@@ -1153,6 +1153,7 @@ export function EmpresaDetalle({ empresaId }: { empresaId: string }) {
                         <button
                           type="button"
                           onClick={() => setCambioModalidad({ playaId: p.id, nombre: p.nombre })}
+                          aria-label={`Modalidad de ${p.nombre}: ${NOMBRE_MODALIDAD[normalizarModalidad(p.modalidad)]}. Cambiar`}
                           title="Con cobro, gratuita o solo cocheras mensuales. Revisa los pendientes antes de cambiar."
                           className={`inline-flex min-h-9 items-center rounded-full border px-3 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gm-yellow ${
                             esGratuita(p.modalidad) ? "border-sky-400/40 bg-sky-400/10 text-sky-300 hover:bg-sky-400/15"

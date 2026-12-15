@@ -71,15 +71,23 @@ function alcance(destino: Modalidad, desde: Modalidad): { oculta: string[]; cons
   };
 }
 
+// El mensaje del backend dice qué es y qué hacer («Turnos de caja abiertos: cada operador…»): lo
+// primero va de título, con la cantidad cuando es más de uno, y lo segundo debajo.
 function Fila({ item, tipo }: { item: PendienteModalidad; tipo: "bloqueo" | "aviso" }) {
+  const corte = item.mensaje.indexOf(": ");
+  const que = corte > 0 ? item.mensaje.slice(0, corte) : item.mensaje;
+  const resto = corte > 0 ? item.mensaje.slice(corte + 2) : "";
   return (
     <div className="flex items-start gap-3 rounded-lg border border-border bg-gm-surface-2 p-3">
       <span className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full ${tipo === "bloqueo" ? "bg-destructive/15 text-destructive" : "bg-gm-yellow/15 text-gm-yellow"}`}>
-        {tipo === "bloqueo" ? <X className="size-3.5" /> : <Info className="size-3.5" />}
+        {tipo === "bloqueo" ? <X className="size-3.5" aria-hidden /> : <Info className="size-3.5" aria-hidden />}
       </span>
       <div className="min-w-0">
-        <p className={`text-sm font-medium ${tipo === "bloqueo" ? "text-destructive" : ""}`}>{item.cantidad.toLocaleString("es-AR")} pendiente(s)</p>
-        <p className="mt-0.5 text-sm text-muted-foreground">{item.mensaje}</p>
+        <p className={`text-sm font-medium ${tipo === "bloqueo" ? "text-destructive" : ""}`}>
+          {/* El espacio duro deja la cantidad pegada a la última palabra si el título no entra. */}
+          {que}{item.cantidad > 1 && <span className="gm-mono gm-tnum whitespace-nowrap">{" "}· {item.cantidad.toLocaleString("es-AR")}</span>}
+        </p>
+        {resto && <p className="mt-0.5 text-sm text-muted-foreground">{resto.charAt(0).toUpperCase() + resto.slice(1)}</p>}
       </div>
     </div>
   );
@@ -166,7 +174,7 @@ export function ModalidadPlayaDialog({ cambio, cerrar, hecho }: { cambio: Cambio
                     elegido === m ? "border-gm-yellow bg-gm-yellow/10" : "border-border hover:border-gm-yellow/40",
                   )}
                 >
-                  <input type="radio" name="modalidad-destino" value={m} checked={elegido === m} onChange={() => setElegido(m)} className="mt-1 size-4 shrink-0 accent-yellow-400" />
+                  <input type="radio" name="modalidad-destino" value={m} checked={elegido === m} onChange={() => setElegido(m)} className="mt-1 size-4 shrink-0 accent-gm-yellow" />
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold">{NOMBRE_MODALIDAD[m]}</span>
                     <span className="block text-[13px] text-muted-foreground">{RESUMEN[m]}</span>
@@ -190,17 +198,17 @@ export function ModalidadPlayaDialog({ cambio, cerrar, hecho }: { cambio: Cambio
                 {detalle.oculta.length > 0 && (
                   <div>
                     <p className="text-[13px] font-semibold text-muted-foreground">Se deja de usar</p>
-                    <ul className="mt-2 space-y-1 text-sm">{detalle.oculta.map((t) => <li key={t} className="flex gap-2"><X className="mt-0.5 size-4 shrink-0 text-muted-foreground" />{t}</li>)}</ul>
+                    <ul className="mt-2 space-y-1 text-sm">{detalle.oculta.map((t) => <li key={t} className="flex gap-2"><X className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />{t}</li>)}</ul>
                   </div>
                 )}
                 <div>
                   <p className="text-[13px] font-semibold text-muted-foreground">Se mantiene</p>
-                  <ul className="mt-2 space-y-1 text-sm">{detalle.conserva.map((t) => <li key={t} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-emerald-400" />{t}</li>)}</ul>
+                  <ul className="mt-2 space-y-1 text-sm">{detalle.conserva.map((t) => <li key={t} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-gm-ok" aria-hidden />{t}</li>)}</ul>
                 </div>
 
                 {bloqueado && (
                   <div className="space-y-2">
-                    <p className="flex items-center gap-2 text-sm font-semibold text-destructive"><AlertTriangle className="size-4" />No se puede cambiar todavía</p>
+                    <p className="flex items-center gap-2 text-sm font-semibold text-destructive"><AlertTriangle className="size-4" aria-hidden />No se puede cambiar todavía</p>
                     <p className="text-sm text-muted-foreground">La playa tiene que resolver esto antes. El sistema no cierra turnos ni crea ajustes por su cuenta.</p>
                     {pendientes.map((b) => <Fila key={b.code} item={b} tipo="bloqueo" />)}
                   </div>
@@ -214,7 +222,9 @@ export function ModalidadPlayaDialog({ cambio, cerrar, hecho }: { cambio: Cambio
               </>
             )}
 
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            {/* Fija abajo: con bloqueos y avisos el detalle es largo y en el celular el botón quedaba
+                fuera de la vista. */}
+            <div className="sticky -bottom-6 -mx-6 -mb-6 flex flex-col-reverse gap-2 border-t border-border bg-card px-6 pb-5 pt-3 sm:flex-row sm:justify-end">
               <Button type="button" variant="ghost" disabled={trabajando} onClick={cerrar}>Cancelar</Button>
               <Button type="button" disabled={trabajando || bloqueado || !destino} onClick={() => void confirmar()}>
                 {trabajando ? "Cambiando…" : destino ? `Pasar a ${NOMBRE_MODALIDAD[destino]}` : "Pasar"}

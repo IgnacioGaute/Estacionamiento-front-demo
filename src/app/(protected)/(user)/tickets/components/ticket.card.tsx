@@ -552,7 +552,7 @@ export default function CardTicket({
           </span>
           <p className="min-w-0 flex-1 truncate text-[14px] text-muted-foreground">
             Última {ultimaEsEntrada ? "entrada" : "salida"} <strong className="gm-mono text-foreground">{ultimaIdentidad}</strong> · {ultimaHora}
-            {!ultimaEsEntrada && !esGratuita(latestRegistration.modalidad) && <> · <strong className="gm-mono text-foreground">{formatImporte(latestRegistration.price)}</strong></>}
+            {!ultimaEsEntrada && cobroHabilitado && !esGratuita(latestRegistration.modalidad) && <> · <strong className="gm-mono text-foreground">{formatImporte(latestRegistration.price)}</strong></>}
           </p>
           {receiptDeliveryEnabled && (
             <button type="button" onClick={() => setReceiptTarget({ id: latestRegistration.id, kind: ultimaEsEntrada ? 'ENTRY' : 'EXIT' })} className="min-h-11 shrink-0 px-1 text-[13px] font-semibold text-gm-yellow">
@@ -642,7 +642,6 @@ export default function CardTicket({
       registros={registrations}
       ahora={now}
       recienEscaneada={justScannedTicketId}
-      isAdmin={isAdmin}
       onFicha={(t, r) => cobroHabilitado && !esGratuita(r.modalidad) ? setAdvanceTarget({ id: r.id, codeBar: t.codeBar, vehicleType: t.vehicleType, existing: r }) : abrirCobro(r.id)}
     />
   ) : null;

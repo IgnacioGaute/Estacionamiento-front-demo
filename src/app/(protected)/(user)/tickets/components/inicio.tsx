@@ -4,9 +4,8 @@
 // de cada vehículo, la lista completa agrupada por hace cuánto están y la barra de abajo del
 // celular (Entrada · Escanear · Salida). Las decisiones de qué abrir las toma ticket.card.tsx.
 
-import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { BadgePercent, CarFront, ChevronDown, ChevronLeft, ChevronRight, Search, Banknote, Wallet } from 'lucide-react';
+import { ArrowUpRight, BadgePercent, CarFront, ChevronDown, ChevronLeft, ChevronRight, Search, Banknote, Wallet } from 'lucide-react';
 import { formatImporte } from '@/components/pricing-breakdown';
 import { AnimatedScrollList } from '@/components/animated-scroll-list';
 import { PlateChip } from '@/components/plate-chip';
@@ -106,6 +105,8 @@ export function InicioHero({
 const COCHERAS_A_LA_VISTA = 5;
 
 function TiempoAdentro({ porHora, ahora, onZona }: { porHora: TicketRegistration[]; ahora: number; onZona: (tramo?: Tramo) => void }) {
+  // «Por hora» separa de Día/Sem/Mes; en la playa gratuita no hay otra clase de estadía.
+  const { cobroHabilitado } = useTenant();
   // Las cocheras se ocupan una tras otra al abrir el inicio.
   const [listo, setListo] = useState(false);
   useEffect(() => {
@@ -128,7 +129,7 @@ function TiempoAdentro({ porHora, ahora, onZona }: { porHora: TicketRegistration
     <div className="relative bg-card px-[18px] pb-4 pt-3.5 text-foreground">
       <div className="mb-2.5 flex items-center justify-between gap-2">
         <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
-          Hace cuánto están <span className="font-medium normal-case tracking-normal">· por hora</span>
+          Hace cuánto están{cobroHabilitado && <span className="font-medium normal-case tracking-normal"> · por hora</span>}
         </p>
         {porHora.length > 0 && (
           <button type="button" onClick={() => onZona()} className="-my-2 inline-flex min-h-9 items-center gap-0.5 rounded-full pl-2 text-xs font-semibold text-gm-yellow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gm-yellow">
@@ -512,22 +513,26 @@ export function TodosLosVehiculos({
     })),
   ].filter((g) => g.filas.length);
 
+  const filtros = [
+    { value: 'hora', label: cobroHabilitado ? `Por hora · ${activos.length}` : `Todos · ${activos.length}` },
+    ...(pasados.length > 0 ? [{ value: 'excedidos', label: `Tiempo superado · ${pasados.length}`, icon: <span aria-hidden className="size-[7px] rounded-full bg-gm-aviso" /> }] : []),
+    ...(cobroHabilitado ? [{ value: 'dia', label: `Día/Sem/Mes · ${diaActivos.length}` }] : []),
+  ];
 
   return (
     <div className="flex flex-col gap-4">
       <EncabezadoVista titulo="En la playa" cantidad={total} onVolver={onVolver} acciones={acciones} />
 
-      {/* Rubber Segment (ui/segmento); el punto naranja marca el filtro de alerta. */}
-      <Segmento aria-label="Filtrar" size="lg" value={filtro} onChange={(id) => onFiltro(id as FiltroVehiculos)}
-        items={[
-          { value: 'hora', label: `Por hora · ${activos.length}` },
-          ...(pasados.length > 0 ? [{ value: 'excedidos', label: `Tiempo superado · ${pasados.length}`, icon: <span aria-hidden className="size-[7px] rounded-full bg-gm-aviso" /> }] : []),
-          ...(cobroHabilitado ? [{ value: 'dia', label: `Día/Sem/Mes · ${diaActivos.length}` }] : []),
-        ]} />
+      {/* Rubber Segment (ui/segmento); el punto naranja marca el filtro de alerta. Con una sola opción
+          (playa gratuita sin nadie pasado de tiempo) no hay nada que elegir y no se muestra. */}
+      {filtros.length > 1 && (
+        <Segmento aria-label="Filtrar" size="lg" value={filtro} onChange={(id) => onFiltro(id as FiltroVehiculos)} items={filtros} />
+      )}
 
       {filtro === 'dia' ? (
-        <div ref={diaRef} className="rounded-[20px] border border-border bg-card p-4">
-          <DayRegistrationsPanel active={diaActivos} overdue={diaVencidos} isOverdue={esDiaVencido} onSelect={onSelectDia} />
+        // Sin tarjeta alrededor: la misma lista que «Por hora».
+        <div ref={diaRef}>
+          <DayRegistrationsPanel active={diaActivos} overdue={diaVencidos} isOverdue={esDiaVencido} onSelect={onSelectDia} ahora={ahora} />
         </div>
       ) : (
         <div ref={listaRef} className="flex flex-col gap-4">
@@ -571,7 +576,7 @@ export function TodosLosVehiculos({
               </section>
             ))
           ) : (
-            <p className="py-8 text-center text-sm text-muted-foreground">No hay vehículos por hora adentro.</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">{cobroHabilitado ? 'No hay vehículos por hora adentro.' : 'No hay vehículos adentro.'}</p>
           )}
 
           {filtro === 'hora' && !buscado && fichas}
@@ -583,12 +588,11 @@ export function TodosLosVehiculos({
 
 // ── Fichas físicas (código de barras) ─────────────────────────────────────────
 
-export function FichasEnElPlayon({ catalogo, registros, ahora, recienEscaneada, isAdmin, onFicha }: {
+export function FichasEnElPlayon({ catalogo, registros, ahora, recienEscaneada, onFicha }: {
   catalogo: Ticket[];
   registros: TicketRegistration[];
   ahora: number;
   recienEscaneada: string | null;
-  isAdmin: boolean;
   onFicha: (ticket: Ticket, registro: TicketRegistration) => void;
 }) {
   const activas = catalogo.filter((t) => isTicketActive(t, registros));
@@ -597,10 +601,9 @@ export function FichasEnElPlayon({ catalogo, registros, ahora, recienEscaneada, 
     <section aria-label="Fichas en el playón" className="rounded-[20px] border border-border bg-card p-4">
       <div className="mb-1 flex items-center justify-between">
         <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Fichas en el playón</h3>
-        <div className="flex items-center gap-2">
-          {isAdmin && <Link href="/admin/configuracion" className="rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-gm-yellow/10 hover:text-gm-yellow" aria-label="Crear tarjeta física">+ Crear</Link>}
-          <span className="gm-mono text-[11px] text-muted-foreground">{activas.length}/{catalogo.length}</span>
-        </div>
+        {/* Sin «+ Crear»: los tickets por código de barras están ocultos por ahora y ninguna pantalla
+            crea tarjetas (llevaba a Configuración, que no las tiene). */}
+        <span className="gm-mono text-[11px] text-muted-foreground">{activas.length}/{catalogo.length}</span>
       </div>
       <p className="mb-3 text-xs text-muted-foreground">{cobroHabilitado ? 'Tocá una ficha activa para avisar duración o cobrar por adelantado.' : 'Tocá una ficha activa para registrar su salida.'}</p>
       {catalogo.length > 0 ? (
@@ -615,10 +618,11 @@ export function FichasEnElPlayon({ catalogo, registros, ahora, recienEscaneada, 
                 disabled={!registro}
                 onClick={() => registro && onFicha(t, registro)}
                 title={pasada ? `Ticket ${t.codeBar} · se pasó de la duración avisada` : registro ? `Ticket ${t.codeBar} · activo` : `Ticket ${t.codeBar} · libre`}
-                style={pasada ? { animation: 'gm-chip-overdue 1.3s ease-in-out infinite' } : t.id === recienEscaneada ? { animation: 'gm-chippulse 1.1s ease-in-out 2' } : undefined}
                 className={cn(
                   'gm-mono grid h-[30px] min-w-0 place-items-center rounded-[7px] border px-1 font-bold transition-shadow',
-                  t.codeBar.length <= 5 ? 'text-[10px]' : t.codeBar.length <= 8 ? 'text-[8.5px]' : 'text-[7px]',
+                  pasada ? 'gm-ficha-vencida' : t.id === recienEscaneada && 'gm-ficha-recien',
+                  // 9 px como mínimo legible; un código más largo se corta y el título lo tiene entero.
+                  t.codeBar.length <= 5 ? 'text-[11px]' : t.codeBar.length <= 8 ? 'text-[9.5px]' : 'text-[9px]',
                   pasada ? 'border-destructive/60 bg-destructive text-white' : registro ? 'border-gm-yellow/60 bg-gm-yellow text-gm-ink' : 'cursor-default border-border bg-gm-surface-2 text-muted-foreground',
                 )}
               >
@@ -680,7 +684,7 @@ export function MostradorDock({ onEntrada, onSalida, escanear, entradaRef, salid
         <button ref={salidaRef} type="button" onClick={onSalida} aria-label={sinConfirmar > 0 ? `Salida: ${cobroHabilitado ? 'cobrar' : 'registrar'}. ${sinConfirmar} sin confirmar` : undefined} className={cn(DOCK_LADO, 'relative bg-gm-line text-right text-foreground')}>
           <span className={cn(DOCK_DENTRO, 'justify-end pl-2.5 pr-1.5')}>
             <span className={cn(DOCK_TEXTO, 'items-end')}><span className="gm-display max-w-full truncate text-base tracking-[0.03em]">Salida</span><span className="max-w-full truncate text-[11px] font-semibold text-muted-foreground">{cobroHabilitado ? 'Cobrar' : 'Registrar'}</span></span>
-            <span className={cn(DOCK_ICONO, 'bg-background text-gm-yellow')}><Banknote className="size-[18px]" aria-hidden /></span>
+            <span className={cn(DOCK_ICONO, 'bg-background text-gm-yellow')}>{cobroHabilitado ? <Banknote className="size-[18px]" aria-hidden /> : <ArrowUpRight className="size-[18px]" strokeWidth={2.4} aria-hidden />}</span>
           </span>
           {sinConfirmar > 0 && (
             <span aria-hidden className="gm-mono absolute -right-1 -top-2 grid h-[22px] min-w-[22px] place-items-center rounded-full border-2 border-gm-line bg-violet-400 px-1 text-[11px] font-bold text-[#1B1230]">{sinConfirmar}</span>

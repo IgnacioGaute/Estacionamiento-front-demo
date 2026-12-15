@@ -21,14 +21,13 @@ import { useTenant } from '@/components/tenant-provider';
 import type { TicketRegistration } from '@/types/ticket-registration.type';
 import type { TicketRegistrationForDay } from '@/types/ticket-registration-for-day.type';
 import { cuandoEntro, formatEstadia, minutosDeEstadia, tramoDe, tramoInfo, TRAMOS } from '@/utils/estadia';
-import { UNIDAD_ESTADIA_LARGA, vencimientoEstadiaLarga } from '@/utils/estadia-larga';
+import { UNIDAD_ESTADIA_LARGA, vencimientoEstadiaLarga, venceCorto } from '@/utils/estadia-larga';
 import { anticipoDe, formatElapsed, isBarcodeOrigin, isOverdue, minutesSinceEntry } from '@/utils/ticket-registration.utils';
 import { AvisoAnticipo, AvisoDescuento, estaAdentro, LineaTramo, NARANJA_AVISO, normalizar } from './inicio';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
 const TZ = 'America/Argentina/Buenos_Aires';
-const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const AMARILLO = 'hsl(var(--gm-yellow))';
 
 export type FiltroTablero = 'todos' | 'excedidos' | 'vencidas';
@@ -76,19 +75,8 @@ function avisoDe(r: TicketRegistration, minutos: number) {
   return `Avisó ${formatElapsed(r.expectedUptoMinutes)} · se pasó ${formatEstadia(minutos - r.expectedUptoMinutes)}`;
 }
 
-// «hoy», «mañana», «ayer» o «lun 12/10».
-function fechaCorta(fecha: Date, ahora: number) {
-  const f = dayjs(fecha).tz(TZ);
-  const hoy = dayjs(ahora).tz(TZ);
-  if (f.isSame(hoy, 'day')) return 'hoy';
-  if (f.isSame(hoy.add(1, 'day'), 'day')) return 'mañana';
-  if (f.isSame(hoy.subtract(1, 'day'), 'day')) return 'ayer';
-  return `${DIAS[f.day()]} ${f.format('DD/MM')}`;
-}
-
-// El vencimiento de una estadía por día, semana o mes con su hora: vence a la hora en que empezó,
-// así que «hoy» solo no dice si ya pasó («Venció hoy 08:47», «Hasta mañana 08:47»).
-const venceCorto = (fecha: Date, ahora: number) => `${fechaCorta(fecha, ahora)} ${dayjs(fecha).tz(TZ).format('HH:mm')}`;
+// El vencimiento de una estadía por día, semana o mes (venceCorto) vive en utils/estadia-larga: lo
+// comparte la lista del celular.
 
 // ── Tarjeta amarilla ──────────────────────────────────────────────────────────
 
@@ -120,9 +108,12 @@ export function TarjetaAdentro({ total, porHora, largas, excedidos, vencidas, tu
         </div>
         <p className="flex items-end gap-4">
           <span className="font-display text-[96px] font-bold leading-[0.84] tracking-[-0.01em] tabular-nums">{total}</span>
+          {/* En la gratuita no hay otra clase de estadía: «por hora» repetía el total. */}
           <span className="flex flex-col gap-0.5 pb-1 text-sm font-bold">
-            <span>{porHora} por hora</span>
-            {cobroHabilitado && <span className="text-gm-ink/70">{largas} por día, semana o mes</span>}
+            {cobroHabilitado ? <>
+              <span>{porHora} por hora</span>
+              <span className="text-gm-ink/70">{largas} por día, semana o mes</span>
+            </> : <span>{total === 1 ? 'vehículo' : 'vehículos'}</span>}
           </span>
         </p>
         {(excedidos > 0 || vencidas > 0) && (
@@ -179,7 +170,8 @@ export function AccionesEscritorio({ onEntrada, onSalida, onEstadia, entradaRef,
         </button>
         <button ref={salidaRef} type="button" onClick={onSalida} aria-keyshortcuts={atajos ? 'S' : undefined} className={cn(accion, sinConfirmar > 0 && 'border-violet-400/55')}>
           <span className="flex w-full items-center justify-between gap-2">
-            <span className="grid size-12 place-items-center rounded-2xl bg-foreground text-gm-ink"><Banknote className="size-6" aria-hidden /></span>
+            {/* El billete es cobrar; sin cobro, la flecha de salida de Últimos movimientos. */}
+            <span className="grid size-12 place-items-center rounded-2xl bg-foreground text-gm-ink">{cobroHabilitado ? <Banknote className="size-6" aria-hidden /> : <ArrowUpRight className="size-6" strokeWidth={2.4} aria-hidden />}</span>
             <span className="flex items-center gap-1.5">
               {sinConfirmar > 0 && <span aria-hidden className="gm-mono grid h-[26px] min-w-[26px] place-items-center rounded-full bg-violet-400 px-1.5 text-[13px] font-bold text-[#1B1230]">{sinConfirmar}</span>}
               {atajos && <Kbd>S</Kbd>}
@@ -225,6 +217,8 @@ export function UltimosMovimientos({ registros, ahora, comprobantes, onComproban
   onComprobantes?: () => void;
   refEl?: Refe;
 }) {
+  // En una playa gratuita no se muestra plata, tampoco la de estadías de antes del cambio.
+  const { cobroHabilitado } = useTenant();
   const ultimos = useMemo(
     () => [...registros].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()).slice(0, 4),
     [registros],
@@ -245,7 +239,7 @@ export function UltimosMovimientos({ registros, ahora, comprobantes, onComproban
                 </span>
                 <Identidad r={r} size="xs" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-semibold">{entrada ? 'Entrada' : esGratuita(r.modalidad) ? 'Salida' : `Salida · ${formatImporte(r.price)}`}</span>
+                  <span className="block truncate text-[13px] font-semibold">{entrada ? 'Entrada' : !cobroHabilitado || esGratuita(r.modalidad) ? 'Salida' : `Salida · ${formatImporte(r.price)}`}</span>
                   {minutos != null && <span className="block truncate text-xs text-muted-foreground">{entrada ? `hace ${formatEstadia(minutos)}` : `estuvo ${formatEstadia(minutos)}`}</span>}
                 </span>
                 <span className="gm-mono shrink-0 text-xs text-muted-foreground">{hora}</span>
@@ -459,7 +453,11 @@ export function TableroPlaya({ activos, ahora, diaActivos, esDiaVencido, filtro,
     };
   });
   const estadiasVisibles = filtro === 'excedidos' ? [] : filtro === 'vencidas' ? estadias.filter((e) => e.vencida) : estadias;
-
+  const filtrosTablero = [
+    { value: 'todos', label: `Todos · ${total}` },
+    ...(excedidos > 0 ? [{ value: 'excedidos', label: `Tiempo superado · ${excedidos}`, icon: <span aria-hidden className="size-[7px] rounded-full bg-gm-aviso" /> }] : []),
+    ...(cobroHabilitado && vencidas > 0 ? [{ value: 'vencidas', label: `Vencidas · ${vencidas}`, icon: <span aria-hidden className="size-[7px] rounded-full bg-gm-aviso" /> }] : []),
+  ];
 
   return (
     <section ref={tableroRef} aria-labelledby="titulo-tablero" className="flex min-w-0 flex-col gap-3.5">
@@ -472,13 +470,11 @@ export function TableroPlaya({ activos, ahora, diaActivos, esDiaVencido, filtro,
             En vivo
           </span>
         </div>
-        {/* Rubber Segment (ui/segmento); el punto naranja marca los filtros de alerta. */}
-        <Segmento aria-label="Filtrar el tablero" size="sm" value={filtro} onChange={(id) => onFiltro(id as FiltroTablero)}
-          items={[
-            { value: 'todos', label: `Todos · ${total}` },
-            ...(excedidos > 0 ? [{ value: 'excedidos', label: `Tiempo superado · ${excedidos}`, icon: <span aria-hidden className="size-[7px] rounded-full bg-gm-aviso" /> }] : []),
-            ...(cobroHabilitado && vencidas > 0 ? [{ value: 'vencidas', label: `Vencidas · ${vencidas}`, icon: <span aria-hidden className="size-[7px] rounded-full bg-gm-aviso" /> }] : []),
-          ]} />
+        {/* Rubber Segment (ui/segmento); el punto naranja marca los filtros de alerta. Solo «Todos»
+            no es un filtro: aparece cuando hay algo para separar. */}
+        {filtrosTablero.length > 1 && (
+          <Segmento aria-label="Filtrar el tablero" size="sm" value={filtro} onChange={(id) => onFiltro(id as FiltroTablero)} items={filtrosTablero} />
+        )}
       </div>
 
       {/* Con alto dado, las filas se reparten ese alto (en notebook quedan dos filas de dos). */}
