@@ -6,7 +6,7 @@ import type { CambioFiltros } from './filtros-panel';
 
 // Los filtros del panel viajan en la dirección (se pueden compartir o volver atrás). Lo usan el
 // panel con cobro y el de la playa gratuita.
-export function usarFiltrosPanel() {
+export function useFiltrosPanel() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();

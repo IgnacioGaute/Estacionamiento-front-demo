@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import type { Deudores } from '@/types/cuenta.type';
 import type { CompararPanel, PanelResumen, VerPanel } from '@/types/panel.type';
 import { FiltrosPanel } from './filtros-panel';
-import { usarFiltrosPanel } from './usar-filtros-panel';
+import { useFiltrosPanel } from './use-filtros-panel';
 import { CobradoCometa } from './cobrado-cometa';
 import { AutosAdentro } from './autos-adentro';
 import { Minigrafico } from './minigraficos';
@@ -16,7 +16,7 @@ import { agrupar, minutos, nombreRango, plata, serieEstadias, vistaPorDefecto, v
 import './panel.css';
 
 export function PanelCliente({ panel, comparar, ver: verPedido, deudores }: { panel: PanelResumen; comparar: CompararPanel; ver?: VerPanel; deudores: Deudores }) {
-  const { cambiar, pendiente } = usarFiltrosPanel();
+  const { cambiar, pendiente } = useFiltrosPanel();
   const { desde, hasta, dias } = panel.rango;
   const vistas = vistasPosibles(dias);
   const ver = verPedido && vistas.includes(verPedido) ? verPedido : vistaPorDefecto(dias);

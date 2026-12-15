@@ -9,7 +9,7 @@ import { CobradoCometa } from './cobrado-cometa';
 import { AutosAdentro } from './autos-adentro';
 import { Minigrafico } from './minigraficos';
 import { agruparEntradas, minutos, nombreRango, serieEstadias, vistaPorDefecto, vistasPosibles } from './utilidades';
-import { usarFiltrosPanel } from './usar-filtros-panel';
+import { useFiltrosPanel } from './use-filtros-panel';
 import './panel.css';
 
 const cantidad = (n: number) => Math.round(n).toLocaleString('es-AR');
@@ -19,7 +19,7 @@ const cantidad = (n: number) => Math.round(n).toLocaleString('es-AR');
 // salidas y estadía promedio debajo. Nada de plata: sin calendario de cobrado, medios de pago ni
 // ticket promedio. `porHora`: las entradas de un día hora por hora (solo si el período es un día).
 export function PanelGratuito({ panel, comparar, ver: verPedido, porHora }: { panel: PanelResumen; comparar: CompararPanel; ver?: VerPanel; porHora: number[] | null }) {
-  const { cambiar, pendiente } = usarFiltrosPanel();
+  const { cambiar, pendiente } = useFiltrosPanel();
   const { desde, hasta, dias } = panel.rango;
   const vistas = vistasPosibles(dias);
   const ver = verPedido && vistas.includes(verPedido) ? verPedido : vistaPorDefecto(dias);
