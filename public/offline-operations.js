@@ -67,13 +67,16 @@ export function applyOperation(source, op) {
     const plate = card?.codeBar ?? (d.noPlate ? d.lastNameCustomer?.trim() : d.licensePlate?.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''));
     if (!plate) throw new Error(d.noPlate ? 'Ingresá el apellido para identificar el vehículo sin patente.' : 'Ingresá una patente o tarjeta válida.');
     if (d.phoneCustomer && !/^[1-9]\d{7,14}$/.test(d.phoneCustomer)) throw new Error('Ingresá el teléfono con código de país, entre 8 y 15 dígitos.');
+    // Las mismas reglas que el servidor al sincronizar (CreateRegistrationByPlateDto).
+    if (d.documentoCustomer && !/^\d{6,9}$/.test(d.documentoCustomer)) throw new Error('Ingresá el DNI con 6 a 9 números.');
+    if (d.modeloVehiculo?.length > 60) throw new Error('El modelo puede tener hasta 60 caracteres.');
     if (d.lastNameCustomer?.length > 100 || d.casilleroNumber?.length > 255 || (!d.noPlate && plate.length > 50)) throw new Error('Revisá la longitud de la patente, el apellido o el casillero.');
     if (s.vehicles.some(v => !v.departed && v.plate === plate && (!d.noPlate || v.entryMode === 'BARCODE'))) {
       if (card || !d.duplicateOverride) throw new Error('Ya hay un vehículo activo con esa identificación.');
       reason(d.duplicateOverrideReason);
     }
     if (!free(s)) { assertPricingCoverage(s.pricing, type, 'DAY'); assertPricingCoverage(s.pricing, type, 'NIGHT'); }
-    v = { id: op.registrationId, modalidad: s.modalidad, plate, vehicleType: type, entry: op.occurredAt, pricing: s.pricing, collected: 0, discount: 0, eligible: true, entryMode: card ? 'BARCODE' : 'PLATE', noPlate: !!d.noPlate, lastNameCustomer: d.lastNameCustomer, phoneCustomer: d.phoneCustomer, casilleroNumber: d.casilleroNumber };
+    v = { id: op.registrationId, modalidad: s.modalidad, plate, vehicleType: type, entry: op.occurredAt, pricing: s.pricing, collected: 0, discount: 0, eligible: true, entryMode: card ? 'BARCODE' : 'PLATE', noPlate: !!d.noPlate, lastNameCustomer: d.lastNameCustomer, phoneCustomer: d.phoneCustomer, documentoCustomer: d.documentoCustomer, modeloVehiculo: d.modeloVehiculo, casilleroNumber: d.casilleroNumber };
     s.vehicles.push(v); receipt(s, op, v, 'ENTRY');
   } else if (action === 'CLOSE') {
     if (!v) throw new Error('No encontramos la estadía.');

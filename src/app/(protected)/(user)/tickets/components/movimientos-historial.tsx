@@ -449,6 +449,7 @@ export function MovimientosHistorial({ today, isAdmin, turnos, cobro, comprobant
       <DetalleMovimiento
         operacion={abierta}
         isAdmin={isAdmin}
+        cobro={cobro}
         comprobantes={comprobantes}
         onClose={() => setAbierta(null)}
         onCorregir={(op) => { setAbierta(null); setCorrigiendo(op); }}
@@ -460,6 +461,7 @@ export function MovimientosHistorial({ today, isAdmin, turnos, cobro, comprobant
         open={corrigiendo !== null}
         adentro={adentro}
         isAdmin={isAdmin}
+        cobro={cobro}
         onOpenChange={(open) => {
           // Al terminar o cancelar se vuelve al detalle de la operación.
           if (!open) { setAbierta(corrigiendo); setCorrigiendo(null); }
@@ -584,10 +586,12 @@ function FilaMovimiento({ f, primero, variosDias, vehiculo, cobro, onAbrir }: { 
 }
 
 // El detalle de una operación: lo vigente, los cobros como se registraron, los ajustes y el
-// historial de cambios con el antes y el después.
-export function DetalleMovimiento({ operacion, isAdmin, comprobantes, onClose, onCorregir, onReceipt, onCambio }: {
+// historial de cambios con el antes y el después. `cobro`: en una playa gratuita, sin precio,
+// cobros ni ajustes.
+export function DetalleMovimiento({ operacion, isAdmin, cobro = true, comprobantes, onClose, onCorregir, onReceipt, onCambio }: {
   operacion: OperacionACorregir | null;
   isAdmin: boolean;
+  cobro?: boolean;
   comprobantes: boolean;
   onClose: () => void;
   onCorregir: (op: OperacionACorregir) => void;
@@ -621,7 +625,7 @@ export function DetalleMovimiento({ operacion, isAdmin, comprobantes, onClose, o
               : <p role="status" className="py-6 text-center text-sm text-muted-foreground">Cargando la operación…</p>
           ) : (
             <>
-              {d.tipo === 'ESTADIA' ? <DetalleEstadiaVista d={d} /> : <DetallePaseVista d={d} />}
+              {d.tipo === 'ESTADIA' ? <DetalleEstadiaVista d={d} cobro={cobro} /> : <DetallePaseVista d={d} />}
               {d.correcciones.length > 0 && (
                 <section aria-label="Historial de cambios" className="space-y-2">
                   <h3 className="text-[13px] font-bold">Historial de cambios</h3>
@@ -661,21 +665,21 @@ function Fila({ etiqueta, children }: { etiqueta: string; children: React.ReactN
   );
 }
 
-function DetalleEstadiaVista({ d }: { d: Extract<DetalleOperacion, { tipo: 'ESTADIA' }> }) {
+function DetalleEstadiaVista({ d, cobro }: { d: Extract<DetalleOperacion, { tipo: 'ESTADIA' }>; cobro: boolean }) {
   return (
     <>
       <dl className="rounded-xl border border-border bg-gm-surface-2/50 px-3 py-1">
         <Fila etiqueta="Entrada">{fechaHora(d.entrada)}{d.entryOperatorName ? <span className="block text-[12px] text-muted-foreground">{d.entryOperatorName}</span> : null}</Fila>
         <Fila etiqueta="Salida">{d.salida ? <>{fechaHora(d.salida)}{d.exitOperatorName ? <span className="block text-[12px] text-muted-foreground">{d.exitOperatorName}</span> : null}</> : 'Sigue adentro'}</Fila>
-        {d.precio != null && <Fila etiqueta="Precio"><span className="gm-mono font-semibold">{formatImporte(d.precio)}</span></Fila>}
-        {(d.cobrado !== 0 || d.pagos.length > 0) && (
+        {cobro && d.precio != null && <Fila etiqueta="Precio"><span className="gm-mono font-semibold">{formatImporte(d.precio)}</span></Fila>}
+        {cobro && (d.cobrado !== 0 || d.pagos.length > 0) && (
           <Fila etiqueta="Cobrado (vigente)">
             <span className="gm-mono font-semibold">{formatImporte(d.cobrado)}</span>
             {Object.keys(d.medios).length > 0 && <span className="block text-[12px] text-muted-foreground">{textoMedios(d.medios)}</span>}
           </Fila>
         )}
       </dl>
-      {d.pagos.length > 0 && (
+      {cobro && d.pagos.length > 0 && (
         <section aria-label="Cobros" className="space-y-2">
           <h3 className="text-[13px] font-bold">Cobros, como se registraron</h3>
           {d.pagos.map((p) => (
@@ -699,7 +703,7 @@ function DetalleEstadiaVista({ d }: { d: Extract<DetalleOperacion, { tipo: 'ESTA
           ))}
         </section>
       )}
-      {d.ajustes.length > 0 && (
+      {cobro && d.ajustes.length > 0 && (
         <section aria-label="Ajustes" className="space-y-1.5">
           <h3 className="text-[13px] font-bold">Ajustes</h3>
           <ul className="rounded-xl border border-border px-3 py-1">

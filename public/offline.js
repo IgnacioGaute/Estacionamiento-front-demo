@@ -149,7 +149,8 @@ function render() {
         if (free) {
           exit = { id: crypto.randomUUID(), registrationId: v.id, kind: 'EXIT', occurredAt };
           const minutes = Math.floor((Date.parse(occurredAt) - Date.parse(v.entry)) / 60000);
-          $('amount').textContent = v.plate + ' · Permanencia: ' + minutes + ' min · Salida sin cobro';
+          // Gratuita: la permanencia y nada de cobros.
+          $('amount').textContent = v.plate + ' · Permanencia: ' + minutes + ' min';
           $('exit').hidden = false; $('exit').scrollIntoView({ block: 'center' });
           return;
         }

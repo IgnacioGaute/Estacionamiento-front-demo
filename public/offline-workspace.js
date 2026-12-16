@@ -45,7 +45,7 @@ export function createOfflineWorkspace({ getState, commit, isBusy, showReceipt }
       if (f.options) for (const [value, name] of f.options) { const option = el('option', name); option.value = value; input.append(option); }
       else { input.type = f.type || 'text'; if (f.type === 'number') { input.min = f.min ?? 0; input.step = 1; input.max = 100000000; } }
       if (f.type === 'checkbox') input.checked = !!f.value; else if (f.value !== undefined) input.value = f.value;
-      input.required = !!f.required; if (f.type !== 'number') input.maxLength = 255;
+      input.required = !!f.required; if (f.type !== 'number') input.maxLength = f.maxLength ?? 255; if (f.inputMode) input.inputMode = f.inputMode;
       wrapper.append(labelEl, input); if (f.hint) wrapper.append(el('small', f.hint)); form.append(wrapper); controls[f.key] = input; wrappers[f.key] = wrapper;
     }
     const values = () => Object.fromEntries(fields.map(f => [f.key, f.type === 'checkbox' ? controls[f.key].checked : f.type === 'number' ? Number(controls[f.key].value) : controls[f.key].value]));
@@ -71,11 +71,24 @@ export function createOfflineWorkspace({ getState, commit, isBusy, showReceipt }
     const options = types();
     if (mode === 'CARD') return show('Ingreso con tarjeta', [select('ticketId','Tarjeta', s().cards.map(c => [c.id, c.codeBar + ' · ' + c.vehicleType]))], d => commit('CARD_ENTRY', crypto.randomUUID(), d));
     const noPlate = mode === 'NAME';
+    // Como con conexión, todo a mano: el apellido, el contacto (DNI en la playa gratuita, teléfono si
+    // cobra) y el modelo, opcionales. Sin patente, el apellido es lo que identifica al vehículo.
+    const contacto = free() ? { ...text('documentoCustomer', 'DNI (opcional)'), inputMode: 'numeric', maxLength: 12 } : text('phoneCustomer', 'Teléfono (opcional)');
     show(noPlate ? 'Ingreso sin patente' : 'Registrar entrada', [
       ...(noPlate ? [] : [text('licensePlate','Patente', $('plate').value.toUpperCase(), true)]),
-      select('vehicleType','Vehículo', options, $('vehicle').value), text('lastNameCustomer', noPlate ? 'Apellido / identificación del cliente' : 'Apellido del cliente (opcional)', '', noPlate), text('phoneCustomer','Teléfono (opcional)'), text('casilleroNumber','Casillero (opcional)'),
+      select('vehicleType','Vehículo', options, $('vehicle').value), text('lastNameCustomer', noPlate ? 'Apellido / identificación del cliente' : 'Apellido (opcional)', '', noPlate), contacto,
+      { ...text('modeloVehiculo', 'Modelo del vehículo (opcional)'), maxLength: 60 }, text('casilleroNumber','Casillero (opcional)'),
       ...(!noPlate ? [{key:'duplicateOverride',label:'Confirmo otro ingreso de la misma patente',type:'checkbox',when:d=>s().vehicles.some(v=>!v.departed && v.plate===d.licensePlate?.toUpperCase().replace(/[^A-Z0-9]/g,''))},{...text('duplicateOverrideReason','Motivo del ingreso duplicado','',true),when:d=>!!d.duplicateOverride}] : []),
-    ], async d => { if (noPlate) d.noPlate = true; if(!d.duplicateOverride) {delete d.duplicateOverride;delete d.duplicateOverrideReason;} for (const key of ['phoneCustomer','casilleroNumber','lastNameCustomer']) if (!d[key]) delete d[key]; if (d.phoneCustomer) d.phoneCustomer = d.phoneCustomer.replace(/[\s()+-]/g,''); await commit('PLATE_ENTRY', crypto.randomUUID(), d); $('plate').value = ''; }, { description: 'Podés agregar el anticipo o la duración prevista desde el detalle del vehículo.' });
+    ], async d => {
+      if (noPlate) d.noPlate = true;
+      if (!d.duplicateOverride) { delete d.duplicateOverride; delete d.duplicateOverrideReason; }
+      // Como los guarda el servidor: el teléfono y el DNI solo con dígitos, el modelo sin espacios de más.
+      if (d.phoneCustomer) d.phoneCustomer = d.phoneCustomer.replace(/[\s()+-]/g,'');
+      if (d.documentoCustomer) d.documentoCustomer = d.documentoCustomer.replace(/[\s.-]/g,'');
+      if (d.modeloVehiculo) d.modeloVehiculo = d.modeloVehiculo.trim().replace(/\s+/g,' ');
+      for (const key of ['phoneCustomer','documentoCustomer','modeloVehiculo','casilleroNumber','lastNameCustomer']) if (!d[key]) delete d[key];
+      await commit('PLATE_ENTRY', crypto.randomUUID(), d); $('plate').value = '';
+    }, { description: free() ? 'Se carga a mano. Apellido, DNI y modelo son opcionales' + (noPlate ? ', salvo el apellido: identifica al vehículo.' : '.') : 'Podés agregar el anticipo o la duración prevista desde el detalle del vehículo.' });
   }
   // El último cobro en efectivo guardado en este equipo: se muestra con el vuelto, aclarando que
   // todavía no lo confirmó el servidor (queda pendiente hasta sincronizar).
@@ -126,7 +139,7 @@ export function createOfflineWorkspace({ getState, commit, isBusy, showReceipt }
       };
       if (d.earlier) return show('Confirmar la salida anterior', [], save, { description: 'Salida: ' + new Date(departure).toLocaleString('es-AR') + ' · Total: ' + money(current.price) + ' · A cobrar: ' + money(current.saldo) + ' · A devolver: ' + money(current.refund) + (cash && data.efectivoRecibido !== undefined ? ' · Vuelto: ' + money(data.efectivoRecibido - cash) : ''), label: 'Confirmar salida y cobro' });
       await save();
-    }, { description: free(v) ? 'Salida sin cobro.' : 'Total ' + money(totals.price) + ' · Anticipos ' + money(totals.collected) + ' · A cobrar ' + money(totals.saldo) + (totals.refund ? ' · A devolver ' + money(totals.refund) : '') + '. Elegí transferencia sólo si verificaste que recibiste el pago.', label: 'Guardar salida pendiente' });
+    }, { description: free(v) ? undefined : 'Total ' + money(totals.price) + ' · Anticipos ' + money(totals.collected) + ' · A cobrar ' + money(totals.saldo) + (totals.refund ? ' · A devolver ' + money(totals.refund) : '') + '. Elegí transferencia sólo si verificaste que recibiste el pago.', label: 'Guardar salida pendiente' });
   }
   function advance(v) {
     show('Anticipo · ' + v.plate, [select('mode','Importe o tarifa', [['AMOUNT','Editar total de anticipos'],['PLANNED','Cobrar duración prevista'],['DURATION','Sólo indicar duración prevista']]), numeric('amount','Total de anticipos cobrados', v.collected), { ...numeric('minutes','Duración prevista en minutos', v.expectedUptoMinutes || 60), when: d => d.mode !== 'AMOUNT' }, text('label','Nombre de la duración (opcional)', v.expectedBracketLabel || ''), select('metodo','Medio de pago o devolución', methods), text('reason','Motivo si reducís el anticipo')], async d => {
@@ -155,8 +168,9 @@ export function createOfflineWorkspace({ getState, commit, isBusy, showReceipt }
     }
     actions.push(['Corregir patente o vehículo', () => show('Corregir estadía', [...(v.entryMode === 'BARCODE' ? [] : [text('licensePlate','Patente', v.noPlate ? '' : v.plate, true)]), select('vehicleType','Tipo de vehículo', types(v.vehicleType), v.vehicleType)], d => commit('EDIT', v.id, d))]);
     if (Date.now() - Date.parse(v.entry) <= 900000) actions.push(['Corregir hora de ingreso', () => show('Ingreso cargado tarde', [{ key: 'entrada', label: 'Hora real de ingreso', type: 'datetime-local', value: localTime(v.entry), required: true }], d => commit('EDIT_ENTRY', v.id, { entrada: new Date(d.entrada).toISOString() }), { description: 'Hasta 24 horas hacia atrás. Disponible para ingresos cargados en los últimos 15 minutos.' })]);
-    if (['ADMIN', 'SUPER_ADMIN'].includes(s().role) && !v.collected && !v.discount) actions.push(['Eliminar ingreso por error', () => show('Eliminar ingreso · ' + v.plate, [], () => commit('DELETE', v.id, {}), { description: 'Confirmá que fue una carga por error. No se elimina una estadía con cobros.', label: 'Confirmar eliminación' })]);
-    show('Estadía · ' + v.plate, [], () => payment(v), { description: 'Entrada: ' + new Date(v.entry).toLocaleString('es-AR') + ' · ' + v.vehicleType + (v.casilleroNumber ? ' · Casillero ' + v.casilleroNumber : '') + (v.lastNameCustomer ? ' · ' + v.lastNameCustomer : '') + (v.phoneCustomer ? ' · ' + v.phoneCustomer : '') + (free(v) ? ' · Sin cobro' : ' · Total ' + money(totals.price) + ' · Anticipos ' + money(totals.collected) + ' · Saldo ' + money(totals.saldo) + '\n' + totals.breakdown.map(b => b.label + ': ' + money(b.amount)).join(' · ')), label: 'Continuar a la salida', shortcuts: actions.slice(1) });
+    if (['ADMIN', 'SUPER_ADMIN'].includes(s().role) && !v.collected && !v.discount) actions.push(['Eliminar ingreso por error', () => show('Eliminar ingreso · ' + v.plate, [], () => commit('DELETE', v.id, {}), { description: free(v) ? 'Confirmá que fue una carga por error.' : 'Confirmá que fue una carga por error. No se elimina una estadía con cobros.', label: 'Confirmar eliminación' })]);
+    // Gratuita: sin importes ni la aclaración «sin cobro».
+    show('Estadía · ' + v.plate, [], () => payment(v), { description: 'Entrada: ' + new Date(v.entry).toLocaleString('es-AR') + ' · ' + v.vehicleType + (v.casilleroNumber ? ' · Casillero ' + v.casilleroNumber : '') + (v.lastNameCustomer ? ' · ' + v.lastNameCustomer : '') + (v.documentoCustomer ? ' · DNI ' + v.documentoCustomer : '') + (v.phoneCustomer ? ' · ' + v.phoneCustomer : '') + (v.modeloVehiculo ? ' · ' + v.modeloVehiculo : '') + (free(v) ? '' : ' · Total ' + money(totals.price) + ' · Anticipos ' + money(totals.collected) + ' · Saldo ' + money(totals.saldo) + '\n' + totals.breakdown.map(b => b.label + ': ' + money(b.amount)).join(' · ')), label: 'Continuar a la salida', shortcuts: actions.slice(1) });
   }
   function passEntry() {
     show('Registrar estadía', [text('vehiclePlateCustomer','Patente', '', true), select('vehicleType','Vehículo', types()), text('lastNameCustomer','Apellido (opcional)'), select('ticketTimeType','Duración', [['DIA','Días'],['SEMANA','Semanas'],['MES','Meses'],['SEMANA_Y_DIA','Semanas y días'],['MES_Y_DIA','Meses y días']]), { ...numeric('days','Cantidad de días',1), when:d=>['DIA','SEMANA_Y_DIA','MES_Y_DIA'].includes(d.ticketTimeType) }, { ...numeric('weeks','Cantidad de semanas',1), when:d=>['SEMANA','SEMANA_Y_DIA'].includes(d.ticketTimeType) }, { ...numeric('months','Cantidad de meses',1), when:d=>['MES','MES_Y_DIA'].includes(d.ticketTimeType) }, {key:'paid',label:'Ya recibí el pago',type:'checkbox'}, { ...select('paymentMetodo','Medio recibido',[...choose('Elegí cómo pagó'), ...methods]), required: true, when: d => !!d.paid }, ...cashFields(d => !!d.paid && d.paymentMetodo === 'CASH')], async d => {
@@ -198,12 +212,13 @@ export function createOfflineWorkspace({ getState, commit, isBusy, showReceipt }
     if(mounted) return; mounted=true;
     const mode=el('select'); mode.id='entry-mode'; for(const [value,name] of [['PLATE','Por patente'],['NAME','Sin patente / por apellido'],...(s().cards?.length?[['CARD','Tarjeta / código de barras']]:[])]) {const o=el('option',name);o.value=value;mode.append(o);}
     const label=el('label','Identificación');label.htmlFor=mode.id;$('entry').prepend(label,mode);
-    mode.onchange=()=>{$('plate').required=mode.value==='PLATE';$('plate').hidden=mode.value!=='PLATE';};
+    // Sin patente se esconde el campo y también su rótulo (quedaba «Patente» suelto).
+    mode.onchange=()=>{const plate=mode.value==='PLATE';$('plate').required=plate;$('plate').hidden=!plate;const label=document.querySelector('label[for="plate"]');if(label)label.hidden=!plate;};
     $('entry').after(button('Se va sin ingreso registrado',forgottenEntry));
     const panel=el('section',undefined,'offline-extra-panel');panel.id='offline-extra'; $('receipts-section').before(panel);
     // Qué necesita internet vale para toda la pantalla: va bajo el resumen de pendientes, no arriba
     // del título de las estadías por día, semana o mes.
-    const hint=el('p','La cámara para leer patentes, el asistente, los pagos por QR y la verificación bancaria necesitan internet. El resto de las operaciones de este equipo se guardan como pendientes.','operation-hint offline-note');document.querySelector('.workspace-summary').after(hint);
+    const hint=el('p','','operation-hint offline-note');hint.id='offline-note';document.querySelector('.workspace-summary').after(hint);
     const lastCashBox=el('section',undefined,'offline-last-cash');lastCashBox.id='offline-last-cash';lastCashBox.hidden=true;lastCashBox.setAttribute('role','status');lastCashBox.setAttribute('aria-label','Último cobro en efectivo');hint.after(lastCashBox);
     const staysTitle=el('h2','Estadías por día, semana o mes');staysTitle.id='offline-stays-title';
     panel.append(staysTitle,button('Registrar estadía',passEntry));panel.lastChild.id='offline-new-pass';
@@ -213,8 +228,10 @@ export function createOfflineWorkspace({ getState, commit, isBusy, showReceipt }
   function render() {
     if(s()?.operationVersion!==3) return;
     mount(); $('exit').hidden=true; cashBanner();
+    // La playa gratuita no tiene pagos por QR ni verificación bancaria: no se nombran.
+    $('offline-note').textContent=free()?'La cámara para leer patentes y el asistente necesitan internet. El resto de las operaciones de este equipo se guardan como pendientes.':'La cámara para leer patentes, el asistente, los pagos por QR y la verificación bancaria necesitan internet. El resto de las operaciones de este equipo se guardan como pendientes.';
     const q=$('search').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
-    const vehicles=s().vehicles.filter(v=>!v.departed && (!q || [v.plate,v.lastNameCustomer,v.casilleroNumber,v.phoneCustomer].some(x=>String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,'').includes(q))));
+    const vehicles=s().vehicles.filter(v=>!v.departed && (!q || [v.plate,v.lastNameCustomer,v.casilleroNumber,v.phoneCustomer,v.documentoCustomer].some(x=>String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,'').includes(q))));
     $('rows').replaceChildren(...vehicles.map(v=>{const row=el('div',undefined,'row');row.append(el('strong',v.plate),el('p',v.vehicleType+' · '+new Date(v.entry).toLocaleString('es-AR')));const actions=el('div',undefined,'actions');actions.append(button('Ver opciones',()=>{try{detail(v);}catch(e){$('status').textContent=e.message;}}),button('Registrar salida',()=>{try{payment(v);}catch(e){$('status').textContent=e.message;}},false)); if(!free(v)&&s().receiptDelivery?.print) actions.append(button('Comprobante de entrada',()=>showReceipt((s().receipts||[]).find(r=>r.registrationId===v.id&&r.kind==='ENTRY') || {id:v.id,registrationId:v.id,kind:'ENTRY',plate:v.plate,vehicleType:v.vehicleType,entry:v.entry,occurredAt:v.entry,business:s().business,historical:true})));row.append(actions);return row;}));
     if(!vehicles.length) $('rows').textContent='No hay vehículos activos en esta búsqueda.';
     $('offline-new-pass').hidden=free();$('offline-stays-title').hidden=free();

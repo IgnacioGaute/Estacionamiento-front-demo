@@ -84,9 +84,18 @@ const propios = (pagos: CobroCorregible[]) => pagos.filter((p) => !p.movido && !
 export const seBorraDelTodo = (d: DetalleOperacion, alcance: 'SALIDA' | 'TODO' | null) =>
   d.tipo === 'PASE' || !d.salida || (alcance === 'TODO' && !d.pagos.length && !d.ajustes.length && !d.correcciones.length);
 
+// En una playa gratuita no hay cobros: se corrige la patente o el tipo, o se elimina.
+const SIN_COBRO: TipoCorreccion[] = ['IDENTIFICACION', 'TIPO_VEHICULO', 'ELIMINAR'];
+
 // Qué se puede corregir de esta operación y, si no, por qué (se muestra deshabilitado con el motivo).
-// `isAdmin` solo decide qué se muestra habilitado: eliminar lo vuelve a exigir el servidor.
-export function opcionesDe(d: DetalleOperacion, isAdmin = false): { tipo: TipoCorreccion; noDisponible: string | null }[] {
+// `isAdmin` solo decide qué se muestra habilitado: eliminar lo vuelve a exigir el servidor. `cobro`:
+// la playa cobra; si es gratuita, solo las opciones sin plata.
+export function opcionesDe(d: DetalleOperacion, isAdmin = false, cobro = true): { tipo: TipoCorreccion; noDisponible: string | null }[] {
+  const todas = opcionesConCobro(d, isAdmin);
+  return cobro ? todas : todas.filter((o) => SIN_COBRO.includes(o.tipo));
+}
+
+function opcionesConCobro(d: DetalleOperacion, isAdmin: boolean): { tipo: TipoCorreccion; noDisponible: string | null }[] {
   const soloAdministracion = isAdmin ? null : 'Lo hace administración.';
   if (d.tipo === 'PASE') {
     return [
@@ -115,7 +124,7 @@ const tarjeta = (activa: boolean) => cn(
 );
 const campo = 'w-full rounded-xl border border-gm-line-strong bg-gm-surface-2 px-3 py-2.5 text-base outline-none placeholder:text-muted-foreground focus:border-gm-yellow';
 
-export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente = false, adentro = [], isAdmin = false, onListo }: {
+export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente = false, adentro = [], isAdmin = false, cobro: playaCobra = true, onListo }: {
   operacion: OperacionACorregir | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -124,6 +133,8 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
   adentro?: VehiculoAdentro[];
   // Para los textos y para ofrecer «Eliminar»: quién aplica lo decide el servidor.
   isAdmin?: boolean;
+  // La playa cobra. Gratuita: patente, tipo o eliminar, sin importes ni cobros en ningún texto.
+  cobro?: boolean;
   // null: se borró del todo (no hay corrección).
   onListo?: (correccion: Correccion | null) => void;
 }) {
@@ -284,11 +295,12 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
 
   // El resumen de un borrado completo: no pasa por el servidor hasta confirmar.
   const resumenBorrado = (d: DetalleOperacion): PrevisualizacionCorreccion => {
+    const caja = playaCobra ? [d.tipo === 'PASE' ? 'No se cobró: la caja no cambia.' : 'No tuvo cobros: la caja no cambia.'] : [];
     const lineas = d.tipo === 'PASE'
-      ? [`Se elimina la estadía por día, semana o mes de ${d.identificacion}.`, 'No se cobró: la caja no cambia.']
+      ? [`Se elimina la estadía por día, semana o mes de ${d.identificacion}.`, ...caja]
       : !d.salida
-        ? [`Se elimina la estadía de ${d.identificacion}: deja de figurar adentro.`, 'No tuvo cobros: la caja no cambia.']
-        : [`Se elimina la estadía de ${d.identificacion}: entró ${horaDe(d.entrada)} y salió ${horaDe(d.salida)}.`, 'No tuvo cobros: la caja no cambia.'];
+        ? [`Se elimina la estadía de ${d.identificacion}: deja de figurar adentro.`, ...caja]
+        : [`Se elimina la estadía de ${d.identificacion}: entró ${horaDe(d.entrada)} y salió ${horaDe(d.salida)}.`, ...caja];
     return { estado: 'APLICADA', efecto: { lineas: [...lineas, 'Deja de figurar en el historial. Queda en la Actividad.'] }, antes: {}, despues: {}, motivoRevision: null };
   };
 
@@ -359,11 +371,12 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
     });
   };
 
-  const opciones = detalle ? opcionesDe(detalle, isAdmin) : [];
+  const opciones = detalle ? opcionesDe(detalle, isAdmin, playaCobra) : [];
+  // Gratuita: sin el importe (era un $0 que no dice nada).
   const descripcion = detalle
     ? detalle.tipo === 'ESTADIA'
-      ? `${detalle.identificacion}${detalle.salida ? ` · salió ${horaDe(detalle.salida)}` : ' · adentro'}${detalle.precio != null ? ` · ${formatImporte(detalle.precio)}` : ''}`
-      : `${detalle.identificacion} · ${formatImporte(detalle.precio)}`
+      ? `${detalle.identificacion}${detalle.salida ? ` · salió ${horaDe(detalle.salida)}` : ' · adentro'}${playaCobra && detalle.precio != null ? ` · ${formatImporte(detalle.precio)}` : ''}`
+      : `${detalle.identificacion}${playaCobra ? ` · ${formatImporte(detalle.precio)}` : ''}`
     : 'Cargando la operación…';
   const aplicaAhora = resumen?.estado === 'APLICADA';
 
@@ -394,7 +407,7 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
                 ))}
               </div>
               <p className="pt-1 text-[12px] leading-relaxed text-muted-foreground">
-                El importe, la tarifa y los horarios no se editan. Si el registro no tenía que estar, administración lo elimina.
+                {playaCobra ? 'El importe, la tarifa y los horarios no se editan.' : 'Los horarios no se editan.'} Si el registro no tenía que estar, administración lo elimina.
               </p>
             </fieldset>
           ) : paso === 'datos' && tipo ? (
@@ -405,7 +418,7 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
                   <label htmlFor="corregir-patente" className="text-[13px] font-semibold">Patente correcta</label>
                   <input id="corregir-patente" value={patente} maxLength={12} autoCapitalize="characters" autoComplete="off" disabled={pending}
                     onChange={(e) => setPatente(e.target.value.toUpperCase())} className={cn(campo, 'gm-mono uppercase')} />
-                  <p className="text-[12px] text-muted-foreground">No cambia el importe ni la tarifa: se cobró lo que correspondía a esa estadía.</p>
+                  {playaCobra && <p className="text-[12px] text-muted-foreground">No cambia el importe ni la tarifa: se cobró lo que correspondía a esa estadía.</p>}
                 </div>
               )}
 
@@ -416,7 +429,7 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
                   </p>
                   <p className="text-[13px] font-semibold">Tipo correcto</p>
                   <VehicleTypeButtons compact value={tipoVehiculo ?? ''} onChange={setTipoVehiculo} disabled={pending} onValidityChange={setTipoValido} />
-                  <p className="text-[12px] text-muted-foreground">No cambia el importe ni la tarifa: se cobró con la tarifa del tipo que figuraba.</p>
+                  {playaCobra && <p className="text-[12px] text-muted-foreground">El importe pasa a la tarifa de ese tipo. Antes de confirmar ves la diferencia y cómo queda la caja.</p>}
                 </div>
               )}
 
@@ -560,7 +573,7 @@ export function CorregirRegistro({ operacion, open, onOpenChange, cobroReciente 
               {tipo === 'ELIMINAR' && borrado && (
                 <p className="rounded-xl border border-border bg-gm-surface-2/50 px-3 py-2.5 text-[13px] leading-relaxed">
                   {detalle.tipo === 'PASE' ? 'Se elimina la estadía por día, semana o mes, sin cobrar.'
-                    : detalle.salida ? 'No tuvo cobros: se elimina del todo.' : `Se elimina la estadía: ${detalle.identificacion} deja de figurar adentro.`}
+                    : detalle.salida ? (playaCobra ? 'No tuvo cobros: se elimina del todo.' : 'Se elimina del todo.') : `Se elimina la estadía: ${detalle.identificacion} deja de figurar adentro.`}
                   {' '}Queda en la Actividad.
                 </p>
               )}

@@ -204,10 +204,11 @@ export function PlanillaVehiculosBody() {
           </div>
         </div>
         <div className="grid gap-2.5 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+          {/* Las tarjetas ya no se ofrecen (se siguen encontrando por su código); la playa gratuita pide DNI. */}
           <label className="relative block">
-            <span className="sr-only">Buscar patente, tarjeta o apellido</span>
+            <span className="sr-only">{cobroHabilitado ? 'Buscar patente o apellido' : 'Buscar patente, apellido o DNI'}</span>
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <input type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Patente, tarjeta o apellido"
+            <input type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder={cobroHabilitado ? 'Patente o apellido' : 'Patente, apellido o DNI'}
               className="gm-mono h-11 w-full rounded-xl border border-gm-line-strong bg-background pl-[42px] pr-3.5 text-sm uppercase tracking-[0.06em] text-foreground outline-none placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-muted-foreground focus:border-gm-yellow" />
           </label>
           <TariffSelect name="Operador" value={filtros.operador ?? 'ALL'} onValueChange={(v) => cambiar({ operador: v === 'ALL' ? undefined : v })}

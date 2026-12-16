@@ -71,6 +71,21 @@ test('nada viene elegido y lo que no aplica dice por qué', async () => {
   expect(screen.getByText(/El importe, la tarifa y los horarios no se editan/)).toBeInTheDocument();
 });
 
+test('playa gratuita: solo patente, tipo y eliminar, sin importes en ningún texto', async () => {
+  jest.mocked(detalleOperacionAction).mockResolvedValue({ data: estadia({ precio: 0, cobrado: 0, medios: {}, pagos: [] }) });
+  jest.mocked(previsualizarCorreccionAction).mockResolvedValue({ data: previa('APLICADA', ['Antes: Auto.', 'Después: Camioneta.']) });
+  abrir({ cobro: false, isAdmin: true });
+  expect(await screen.findByText('¿Qué hay que corregir?')).toBeInTheDocument();
+  for (const nombre of [/^Patente/, /^Tipo de vehículo/, /^Eliminar/]) expect(screen.getByRole('button', { name: nombre })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: /Medio de pago|Recibido y vuelto|Vehículo equivocado/ })).not.toBeInTheDocument();
+  // Ni el $0 del encabezado ni el importe en las ayudas.
+  expect(document.body.textContent).not.toMatch(/\$|importe|cobr/i);
+  expect(screen.getByText(/Los horarios no se editan/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /^Tipo de vehículo/ }));
+  expect(await screen.findByRole('radio', { name: 'Auto' })).toHaveAttribute('aria-checked', 'true');
+  expect(document.body.textContent).not.toMatch(/\$|importe|tarifa|caja/i);
+});
+
 test('efectivo a transferencia con la acreditación de Mercado Pago: resumen, confirmar y la misma solicitud', async () => {
   jest.mocked(transferenciasParaCorreccionAction).mockResolvedValue({ data: { disponible: true, motivo: null, opciones: [
     { operacionId: '987', importe: 3500, fecha: '2026-11-20T15:02:00.000Z', nombre: 'Juan Pérez', entidad: 'Banco', documento: null },
@@ -148,17 +163,21 @@ test('si la operación cambió mientras se corregía, la vuelve a cargar y pide 
 });
 
 test('tipo de vehículo: arranca en el que figura, pide otro y manda el código', async () => {
-  jest.mocked(previsualizarCorreccionAction).mockResolvedValue({ data: previa('APLICADA', ['Antes: Auto.', 'Después: Camioneta.']) });
+  const lineas = ['Antes: Auto · $1.000.', 'Después: Camioneta · $1.500, con su tarifa actual.', 'La diferencia de $500 se suma a lo cobrado, en efectivo.'];
+  jest.mocked(previsualizarCorreccionAction).mockResolvedValue({ data: previa('APLICADA', lineas) });
   jest.mocked(corregirAction).mockResolvedValue({ data: { ...guardada('APLICADA'), tipo: 'TIPO_VEHICULO' } as Correccion });
   abrir();
   fireEvent.click(await screen.findByRole('button', { name: /^Tipo de vehículo.*Se cargó otro tipo/ }));
   expect(await screen.findByRole('radio', { name: 'Auto' })).toHaveAttribute('aria-checked', 'true');
   expect(screen.getByText(/Figura:/)).toHaveTextContent('Figura: Auto');
+  expect(screen.getByText(/El importe pasa a la tarifa de ese tipo/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Se eligió otro tipo' }));
   expect(primario()).toHaveTextContent('Es el mismo tipo que figura');
   fireEvent.click(screen.getByRole('radio', { name: 'Camioneta' }));
   fireEvent.click(primario());
   await waitFor(() => expect(previsualizarCorreccionAction).toHaveBeenCalledWith(expect.objectContaining({ tipo: 'TIPO_VEHICULO', vehicleType: 'CAMIONETA', registrationId: 'reg-1' })));
+  // El resumen muestra el importe nuevo y la diferencia antes de aplicar.
+  for (const l of lineas) expect(await screen.findByText(l)).toBeInTheDocument();
   await confirmarResumen();
   await waitFor(() => expect(corregirAction).toHaveBeenCalledWith(expect.objectContaining({ tipo: 'TIPO_VEHICULO', vehicleType: 'CAMIONETA' })));
 });
