@@ -50,6 +50,8 @@ export function ParkingReceiptView({ receipt }: { receipt: ParkingReceiptSnapsho
           {receipt.parkingName}
         </h1>
         {receipt.address && <p className="mt-1 text-xs text-neutral-600">{receipt.address}</p>}
+        {/* Para llamar sin buscarlo: el teléfono de contacto de la empresa. */}
+        {receipt.contactPhone && <p className="receipt-phone mt-0.5 text-xs font-semibold tabular-nums">Tel. {receipt.contactPhone}</p>}
       </header>
 
       <div className="my-5 border-t border-dashed border-neutral-300" />

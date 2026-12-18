@@ -87,7 +87,8 @@ function receiptLines(r) {
   const exitLines = r.kind !== 'EXIT' ? [] : r.historical
     ? ['Salida: ' + new Date(r.occurredAt).toLocaleString('es-AR'), 'Tarifa total: ' + money(r.price)]
     : ['Salida: ' + new Date(r.occurredAt).toLocaleString('es-AR'), 'Tarifa total: ' + money(r.price), 'Anticipos: ' + money(r.collected), (r.charged < 0 ? 'Devuelto: ' : 'Cobrado: ') + money(Math.abs(r.charged ?? (r.price - r.collected))), r.method === 'MIXED' ? 'Efectivo + transferencia confirmada' : r.method === 'CASH' ? 'Efectivo' : r.method === 'TRANSFER' ? 'Transferencia confirmada' : 'Sin cobro'];
-  return [r.business?.name || 'Estacionamiento', r.business?.address || '', 'Comprobante de ' + (r.kind === 'ENTRY' ? 'entrada' : 'salida'), r.plate, r.vehicleType, 'Entrada: ' + new Date(r.entry).toLocaleString('es-AR'), ...exitLines, r.operatorName ? 'Operador: ' + r.operatorName : '', r.historical ? 'Copia local del registro anterior' : r.synced ? 'Movimiento sincronizado' : 'Registro local · pendiente de sincronización', 'No válido como factura.', 'Referencia: ' + r.id];
+  // El teléfono de contacto de la empresa, como en el comprobante con conexión.
+  return [r.business?.name || 'Estacionamiento', r.business?.address || '', r.business?.phone ? 'Tel. ' + r.business.phone : '', 'Comprobante de ' + (r.kind === 'ENTRY' ? 'entrada' : 'salida'), r.plate, r.vehicleType, 'Entrada: ' + new Date(r.entry).toLocaleString('es-AR'), ...exitLines, r.operatorName ? 'Operador: ' + r.operatorName : '', r.historical ? 'Copia local del registro anterior' : r.synced ? 'Movimiento sincronizado' : 'Registro local · pendiente de sincronización', 'No válido como factura.', 'Referencia: ' + r.id];
 }
 function receiptQrValue(r) {
   return r.token && state.receiptBase

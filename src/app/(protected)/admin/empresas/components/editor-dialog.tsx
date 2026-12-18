@@ -189,6 +189,7 @@ export function EditorDialog({
     cambiar: (v: string) => void,
     type = "text",
     required = true,
+    ayuda?: string,
   ) => (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -202,7 +203,9 @@ export function EditorDialog({
         minLength={type === "password" ? 8 : 1}
         autoComplete={type === "password" ? "new-password" : "off"}
         disabled={pending}
+        aria-describedby={ayuda ? `${id}-ayuda` : undefined}
       />
+      {ayuda && <p id={`${id}-ayuda`} className="text-xs text-muted-foreground">{ayuda}</p>}
     </div>
   );
   // CUIT, condición frente al IVA, contacto y lugar: lo que hace falta para cobrarle y escribirle.
@@ -252,7 +255,8 @@ export function EditorDialog({
       {campo("contactoNombre", "Persona de contacto", datos.contactoNombre, dato("contactoNombre"), "text", false)}
       <div className="grid gap-4 sm:grid-cols-2">
         {campo("contactoEmail", "Email", datos.contactoEmail, dato("contactoEmail"), "email", false)}
-        {campo("contactoTelefono", "WhatsApp", datos.contactoTelefono, dato("contactoTelefono"), "tel", false)}
+        {/* Sale impreso en los comprobantes de sus playas: que lo tenga quien vaya a atender. */}
+        {campo("contactoTelefono", "WhatsApp", datos.contactoTelefono, dato("contactoTelefono"), "tel", false, "Sale en los comprobantes de sus playas.")}
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         {campo("ciudad", "Ciudad", datos.ciudad, dato("ciudad"), "text", false)}

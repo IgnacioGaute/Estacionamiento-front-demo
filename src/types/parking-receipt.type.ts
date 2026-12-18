@@ -11,6 +11,8 @@ export type ParkingReceiptSnapshot = {
   kind: 'ENTRY' | 'EXIT';
   parkingName: string;
   address: string | null;
+  // Teléfono de contacto de la empresa (lo carga la plataforma). Ausente en comprobantes anteriores.
+  contactPhone?: string | null;
   plate: string;
   vehicleType: string;
   entryDay: string | null;
