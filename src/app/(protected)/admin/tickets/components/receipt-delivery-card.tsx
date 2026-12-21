@@ -4,11 +4,18 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { saveReceiptDeliveryAction } from '@/actions/tickets/parking-receipt.action';
-import { defaultReceiptDelivery, ReceiptDeliverySettings } from '@/types/parking-receipt.type';
+import { defaultReceiptDelivery, ReceiptDeliverySettings, TEXTO_COMPROBANTE_CARACTERES, TEXTO_COMPROBANTE_RENGLONES } from '@/types/parking-receipt.type';
 import { Check, MessageCircle, Printer, QrCode, Save } from 'lucide-react';
 import { cn } from '@/lib/utils';
+
+// Renglones como los cuenta el backend: sin espacios sobrantes ni más de un renglón vacío seguido.
+function renglones(texto: string) {
+  const limpio = texto.replace(/\r\n?/g, '\n').split('\n').map(r => r.trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return limpio ? limpio.split('\n').length : 0;
+}
 
 export function ReceiptDeliveryCard({ initial }: { initial?: ReceiptDeliverySettings }) {
   const [settings, setSettings] = useState(initial ?? defaultReceiptDelivery);
@@ -20,9 +27,11 @@ export function ReceiptDeliveryCard({ initial }: { initial?: ReceiptDeliverySett
     const result = await saveReceiptDeliveryAction(settings);
     setPending(false);
     if (result.error) toast.error(result.error);
-    else { toast.success('Medios de entrega guardados para esta playa.'); router.refresh(); }
+    else { toast.success('Comprobantes configurados para esta playa.'); router.refresh(); }
   }
   const enabledCount = [settings.whatsapp, settings.qr, settings.print].filter(Boolean).length;
+  const note = settings.note ?? '';
+  const noteTooLong = renglones(note) > TEXTO_COMPROBANTE_RENGLONES;
   const channels = [
     { key: 'whatsapp', title: 'WhatsApp manual', subtitle: 'Envío al teléfono del cliente', icon: MessageCircle,
       description: 'Abrí el chat con el enlace preparado y confirmá el envío desde el WhatsApp de la empresa.', hint: 'Usa el teléfono guardado en la entrada. Si no hay número, podés elegir el contacto.' },
@@ -67,9 +76,23 @@ export function ReceiptDeliveryCard({ initial }: { initial?: ReceiptDeliverySett
       })}
     </div>
 
+    {/* Texto libre al pie del comprobante: el horario de la playa u otro aviso que el administrador
+        cambia cuando quiera, sin pedirlo. */}
+    <section className="rounded-2xl border border-border bg-card p-5 xl:p-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <label htmlFor="receipt-note" className="text-lg font-semibold">Texto del comprobante</label>
+        <span className="text-xs tabular-nums text-muted-foreground">{note.length}/{TEXTO_COMPROBANTE_CARACTERES}</span>
+      </div>
+      <p id="receipt-note-description" className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">Sale al pie de los comprobantes de entrada y salida; por ejemplo, el horario de atención. Hasta {TEXTO_COMPROBANTE_RENGLONES} renglones. Los comprobantes ya entregados no cambian.</p>
+      <Textarea id="receipt-note" aria-describedby="receipt-note-description" aria-invalid={noteTooLong || undefined} value={note} maxLength={TEXTO_COMPROBANTE_CARACTERES} rows={4} disabled={pending}
+        placeholder={'Lunes a jueves de 8:30 a 0:00\nViernes y sábado de 8:30 a 2:30'}
+        onChange={event => setSettings(current => ({ ...current, note: event.target.value }))} className="mt-4 max-w-xl resize-y" />
+      {noteTooLong && <p role="alert" className="mt-2 text-xs text-destructive">Tiene más de {TEXTO_COMPROBANTE_RENGLONES} renglones: juntá o borrá alguno para guardar.</p>}
+    </section>
+
     <footer className="flex flex-col gap-4 rounded-xl border border-border bg-card px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
       <div><p className="text-sm font-medium">Configuración de esta playa</p><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{enabledCount ? 'Guardá los cambios para aplicar esta selección a las entradas y salidas.' : 'Con todos desactivados, no se ofrecerán medios de entrega.'}</p></div>
-      <Button onClick={save} disabled={pending} className="min-h-11 shrink-0 gap-2 sm:px-6"><Save className="size-4" />{pending ? 'Guardando…' : 'Guardar configuración'}</Button>
+      <Button onClick={save} disabled={pending || noteTooLong} className="min-h-11 shrink-0 gap-2 sm:px-6"><Save className="size-4" />{pending ? 'Guardando…' : 'Guardar configuración'}</Button>
     </footer>
   </section>;
 }

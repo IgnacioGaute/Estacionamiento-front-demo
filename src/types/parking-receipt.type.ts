@@ -3,7 +3,12 @@ export type ReceiptDeliverySettings = {
   qr: boolean;
   print: boolean;
   paperWidth: 58 | 80;
+  // Texto libre al pie de los comprobantes (el horario, por ejemplo). Ausente o null = sin texto.
+  note?: string | null;
 };
+// Lo mismo que valida el backend: tiene que entrar en el rollo de la térmica.
+export const TEXTO_COMPROBANTE_CARACTERES = 300;
+export const TEXTO_COMPROBANTE_RENGLONES = 6;
 export const defaultReceiptDelivery: ReceiptDeliverySettings = {
   whatsapp: false, qr: false, print: false, paperWidth: 80,
 };
@@ -13,6 +18,8 @@ export type ParkingReceiptSnapshot = {
   address: string | null;
   // Teléfono de contacto de la empresa (lo carga la plataforma). Ausente en comprobantes anteriores.
   contactPhone?: string | null;
+  // El texto del pie tal como estaba al emitirse; puede tener varios renglones. Ausente en anteriores.
+  note?: string | null;
   plate: string;
   vehicleType: string;
   entryDay: string | null;

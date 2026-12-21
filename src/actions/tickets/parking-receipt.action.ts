@@ -12,7 +12,11 @@ export async function saveReceiptDeliveryAction(settings: ReceiptDeliverySetting
       method: 'PATCH', headers: await getAuthHeaders(),
       body: JSON.stringify({ receiptDelivery: settings }), cache: 'no-store',
     });
-    if (!response.ok) return { error: 'No se pudo guardar la configuración de comprobantes.' };
+    if (!response.ok) {
+      // Los errores con código (el texto del comprobante demasiado largo, por ejemplo) ya vienen explicados.
+      const data = await response.json().catch(() => null);
+      return { error: data?.code && typeof data.message === 'string' ? data.message : 'No se pudo guardar la configuración de comprobantes.' };
+    }
     revalidatePath('/admin/configuracion/comprobantes');
     revalidatePath('/tickets');
     return { success: true };

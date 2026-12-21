@@ -83,12 +83,14 @@ function addReceipt(next, op) {
   next.receipts ||= [];
   next.receipts.push({ id: op.id, registrationId: op.registrationId, kind: op.kind, plate: vehicle.plate, vehicleType: vehicle.vehicleType, entry: vehicle.entry, occurredAt: op.occurredAt, price: op.expectedPrice, collected: op.expectedCollected, method: op.method, operatorName: next.operatorName, business: next.business, synced: false });
 }
+// El texto del pie que escribió el administrador (el horario, por ejemplo), renglón por renglón.
+const noteLines = r => String(r.business?.note || '').split('\n').map(line => line.trim()).filter(Boolean);
 function receiptLines(r) {
   const exitLines = r.kind !== 'EXIT' ? [] : r.historical
     ? ['Salida: ' + new Date(r.occurredAt).toLocaleString('es-AR'), 'Tarifa total: ' + money(r.price)]
     : ['Salida: ' + new Date(r.occurredAt).toLocaleString('es-AR'), 'Tarifa total: ' + money(r.price), 'Anticipos: ' + money(r.collected), (r.charged < 0 ? 'Devuelto: ' : 'Cobrado: ') + money(Math.abs(r.charged ?? (r.price - r.collected))), r.method === 'MIXED' ? 'Efectivo + transferencia confirmada' : r.method === 'CASH' ? 'Efectivo' : r.method === 'TRANSFER' ? 'Transferencia confirmada' : 'Sin cobro'];
   // El teléfono de contacto de la empresa, como en el comprobante con conexión.
-  return [r.business?.name || 'Estacionamiento', r.business?.address || '', r.business?.phone ? 'Tel. ' + r.business.phone : '', 'Comprobante de ' + (r.kind === 'ENTRY' ? 'entrada' : 'salida'), r.plate, r.vehicleType, 'Entrada: ' + new Date(r.entry).toLocaleString('es-AR'), ...exitLines, r.operatorName ? 'Operador: ' + r.operatorName : '', r.historical ? 'Copia local del registro anterior' : r.synced ? 'Movimiento sincronizado' : 'Registro local · pendiente de sincronización', 'No válido como factura.', 'Referencia: ' + r.id];
+  return [r.business?.name || 'Estacionamiento', r.business?.address || '', r.business?.phone ? 'Tel. ' + r.business.phone : '', 'Comprobante de ' + (r.kind === 'ENTRY' ? 'entrada' : 'salida'), r.plate, r.vehicleType, 'Entrada: ' + new Date(r.entry).toLocaleString('es-AR'), ...exitLines, r.operatorName ? 'Operador: ' + r.operatorName : '', ...noteLines(r), r.historical ? 'Copia local del registro anterior' : r.synced ? 'Movimiento sincronizado' : 'Registro local · pendiente de sincronización', 'No válido como factura.', 'Referencia: ' + r.id];
 }
 function receiptQrValue(r) {
   return r.token && state.receiptBase
@@ -97,7 +99,8 @@ function receiptQrValue(r) {
 }
 function showReceipt(r) {
   selectedReceipt = r;
-  const lines = receiptLines(r).filter(Boolean).map((line, i) => { const el = document.createElement(i === 0 ? 'h2' : 'p'); el.textContent = line; return el; });
+  const notes = new Set(noteLines(r));
+  const lines = receiptLines(r).filter(Boolean).map((line, i) => { const el = document.createElement(i === 0 ? 'h2' : 'p'); el.textContent = line; if (i && notes.has(line)) el.className = 'receipt-note'; return el; });
   const qr = document.createElement('div'); qr.className = 'receipt-qr'; qr.innerHTML = receiptQrSvg(receiptQrValue(r));
   const caption = document.createElement('small'); caption.textContent = r.token && state.receiptBase
     ? 'QR del comprobante público. El teléfono que lo escanea necesita conexión.'
