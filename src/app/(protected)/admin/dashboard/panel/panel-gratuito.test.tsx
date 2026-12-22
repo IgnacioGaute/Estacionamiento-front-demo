@@ -11,6 +11,12 @@ jest.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(''),
 }));
 
+// Las cifras del panel suben desde 0 al entrar. Estas pruebas miran el valor que queda, así que
+// corren con «reducir movimiento» (el contador tiene su propia prueba en hooks/use-cifra-animada).
+beforeAll(() => {
+  window.matchMedia = ((query: string) => ({ matches: query.includes('prefers-reduced-motion'), media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false })) as typeof window.matchMedia;
+});
+
 const HOY = dayjs().format('YYYY-MM-DD');
 const dias = (desde: string, n: number) => Array.from({ length: n }, (_, i) => dayjs(desde).add(i, 'day').format('YYYY-MM-DD'));
 

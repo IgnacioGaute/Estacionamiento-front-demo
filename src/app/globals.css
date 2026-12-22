@@ -147,6 +147,73 @@
   background-image: var(--hebras);
 }
 
+/* =========================================================
+   Vidrio de la administración. Dentro del <main data-transiciones> del admin (y en la capa de la
+   transición entre pantallas, para que los contenedores que viajan se vean igual): tarjetas, tablas y
+   paneles semitransparentes sobre un fondo ambiental con los colores del sistema (el amarillo de
+   señalización y el naranja, muy tenues, y un cálido neutro), con desenfoque, borde fino de baja
+   opacidad, un reflejo discreto arriba y una sombra suave. Solo el fondo es transparente: el texto y
+   los datos quedan nítidos. Se aplica sola a los mismos contenedores que las hebras (bg-card,
+   bg-gm-surface, bg-gm-surface-2 con bordes redondeados), no a campos, botones, enlaces, menús, chips
+   ni flotantes; el reflejo ocupa el lugar de las hebras, que necesitan un desvanecido opaco. Un panel
+   dentro de otro no vuelve a desenfocar. La operación (fuera del admin) sigue plana.
+   ========================================================= */
+:root {
+  --gm-vidrio-fondo: 36 14% 10% / 0.58;
+  --gm-vidrio-interior: 38 14% 15% / 0.38;
+  --gm-vidrio-borde: 38 36% 92% / 0.085;
+  --gm-vidrio-separador: 38 36% 92% / 0.07;
+  --gm-vidrio-encabezado: 38 14% 14% / 0.55;
+  --gm-vidrio-fila: 38 40% 95% / 0.045;
+  --gm-vidrio-reflejo: linear-gradient(180deg, hsl(38 40% 95% / 0.05) 0, hsl(38 40% 95% / 0) 140px);
+  --gm-vidrio-sombra: inset 0 1px 0 hsl(38 40% 95% / 0.07), 0 1px 2px rgb(0 0 0 / 0.35), 0 22px 44px -24px rgb(0 0 0 / 0.8);
+  --gm-vidrio-desenfoque: blur(16px) saturate(135%);
+}
+[data-transiciones] { isolation: isolate; }
+[data-transiciones]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(56rem 38rem at 88% -8%, hsl(var(--gm-yellow) / 0.11), transparent 62%),
+    radial-gradient(48rem 34rem at 6% 104%, hsl(var(--gm-orange) / 0.09), transparent 60%),
+    radial-gradient(42rem 30rem at 46% 42%, hsl(38 30% 32% / 0.1), transparent 70%);
+}
+/* Separadores delicados (antes del vidrio, que pone su propio borde a los paneles). */
+:is([data-transiciones], .gm-fantasmas) :is(.border-gm-line, .border-border):not(input, textarea, select, button, [role="combobox"]) {
+  border-color: hsl(var(--gm-vidrio-separador));
+}
+:is([data-transiciones], .gm-fantasmas) :where(.bg-card, .bg-gm-surface, .bg-gm-surface-2):where([class*="rounded-"]):not(.rounded-full, .rounded-sm, .rounded-md, input, textarea, select, button, a, label, span, header, footer, [role], [class*="absolute"], [class*="fixed"]) {
+  background-color: hsl(var(--gm-vidrio-fondo));
+  background-image: var(--gm-vidrio-reflejo);
+  border-color: hsl(var(--gm-vidrio-borde));
+  box-shadow: var(--gm-vidrio-sombra);
+  -webkit-backdrop-filter: var(--gm-vidrio-desenfoque);
+  backdrop-filter: var(--gm-vidrio-desenfoque);
+}
+:is([data-transiciones], .gm-fantasmas) :where(.bg-card, .bg-gm-surface, .bg-gm-surface-2):where([class*="rounded-"]):not(.rounded-full, .rounded-sm, .rounded-md, input, textarea, select, button, a, label, span, header, footer, [role], [class*="absolute"], [class*="fixed"])
+  :where(.bg-card, .bg-gm-surface, .bg-gm-surface-2):where([class*="rounded-"]):not(.rounded-full, .rounded-sm, .rounded-md, input, textarea, select, button, a, label, span, header, footer, [role], [class*="absolute"], [class*="fixed"]) {
+  background-color: hsl(var(--gm-vidrio-interior));
+  background-image: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* Tablas: encabezado claro sobre el vidrio, separadores finos y la fila bajo el mouse visible. */
+[data-transiciones] table thead { background-color: hsl(var(--gm-vidrio-encabezado)); background-image: none; }
+[data-transiciones] table :is(th, td) { border-color: hsl(var(--gm-vidrio-separador)); }
+[data-transiciones] table tbody tr:hover { background-color: hsl(var(--gm-vidrio-fila)); }
+/* Sin desenfoque disponible o con «reducir transparencia»: casi opaco, sin el fondo ambiental. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --gm-vidrio-fondo: 36 15% 9% / 0.94; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --gm-vidrio-fondo: 36 15% 9% / 0.97; --gm-vidrio-interior: 38 12% 13% / 0.9; --gm-vidrio-desenfoque: none; }
+  [data-transiciones]::before { display: none; }
+}
+
 .Command, .CommandItem { pointer-events: auto; }
 
 /* =========================================================
@@ -306,6 +373,17 @@
   from { transform: scaleX(0.08); }
   to { transform: scaleX(1); }
 }
+
+/* Transición entre pantallas de la administración (components/transicion-paneles.tsx): los
+   contenedores que viajan del lugar que ocupaban en la pantalla vieja al de la nueva. Encima del
+   contenido y debajo de la barra superior (z-30), los diálogos y los avisos; recortados al ancho del
+   contenido para no pasar sobre el menú lateral. Adentro van copias del contenido a su tamaño
+   natural (no se estiran): la del que se va, quieta, sin las animaciones que tenía; la del que
+   llega, con las suyas, para avanzar a la par del panel real. */
+.gm-fantasmas { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+.gm-fantasma { position: absolute; box-sizing: border-box; border-style: solid; overflow: hidden; contain: layout paint style; }
+.gm-fantasma__copia, .gm-fantasma__nueva { contain: strict; }
+.gm-fantasma__copia, .gm-fantasma__copia * { animation: none !important; transition: none !important; }
 
 /* Punto «en vivo» de las pantallas de plataforma: late mientras la cifra se está moviendo. */
 @keyframes latido {

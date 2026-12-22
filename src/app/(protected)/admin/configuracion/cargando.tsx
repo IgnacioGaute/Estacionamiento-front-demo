@@ -44,13 +44,3 @@ export function ConfigComprobantesCargando() {
     </Cargando>
   );
 }
-
-// Para opciones sin esqueleto propio: el título y dos tarjetas.
-export function ConfigCargando() {
-  return (
-    <Cargando texto="Cargando…" className="block space-y-5">
-      <EsqueletoSeccion />
-      {[0, 1].map((i) => <div key={i} className="space-y-3 rounded-2xl border border-gm-line bg-card p-5"><Hueso className="h-5 w-48" /><Hueso className="h-3 w-full" /><Hueso className="h-3 w-2/3" /></div>)}
-    </Cargando>
-  );
-}

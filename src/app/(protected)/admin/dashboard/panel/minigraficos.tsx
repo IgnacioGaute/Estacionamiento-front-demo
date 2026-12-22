@@ -2,6 +2,8 @@
 
 import { useId, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { useCifraAnimada } from '@/hooks/use-cifra-animada';
+import { avancePanel } from './cometa-canvas';
 import { curva, porcentaje, variacion } from './utilidades';
 
 export type Serie = { etiqueta: string; valor: number | null }[];
@@ -19,6 +21,10 @@ export function Minigrafico({ titulo, valor, nota, actual, anterior, serie, tipo
   const uid = useId().replace(/:/g, '');
   const [activo, setActivo] = useState<number | null>(null);
   const cambio = actual !== null ? variacion(actual, anterior) : null;
+  // Al entrar, la cifra sube desde 0 con el minigráfico (panel.css): las barras crecen en 700 ms, una
+  // cada 30 ms; el trazo y el área, en 900 ms. Al llegar queda el texto final.
+  const contado = useCifraAnimada(actual ?? 0, { duracion: tipo === 'barras' ? 700 + 30 * Math.max(0, serie.length - 1) : 900, curva: avancePanel });
+  const valorMostrado = actual !== null && contado !== actual ? formato(contado) : valor;
   const tonoCambio = cambio === null || sentido === 'neutro' ? 'bg-gm-surface-2 text-gm-texto-2'
     : (sentido === 'baja' ? cambio <= 0 : cambio >= 0) ? 'bg-gm-ok/10 text-gm-ok' : 'bg-gm-falta/10 text-[#FF8A7D]';
   const puntos = serie.filter((s) => s.valor !== null);
@@ -38,7 +44,7 @@ export function Minigrafico({ titulo, valor, nota, actual, anterior, serie, tipo
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-0.5">
           <p className="text-[13px] text-muted-foreground">{titulo}</p>
-          <p className="gm-tnum text-[26px] font-bold tracking-[-0.02em]">{activo !== null && serie[activo].valor !== null ? formato(serie[activo].valor!) : valor}</p>
+          <p className="gm-tnum text-[26px] font-bold tracking-[-0.02em]">{activo !== null && serie[activo].valor !== null ? formato(serie[activo].valor!) : valorMostrado}</p>
           <p className="text-xs text-gm-texto-tenue first-letter:uppercase">{activo !== null ? serie[activo].etiqueta : nota}</p>
         </div>
         {cambio !== null && (

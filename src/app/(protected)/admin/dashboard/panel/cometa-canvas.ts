@@ -29,6 +29,10 @@ function resolver(a: number, b: number, x: number) {
   return (lo + hi) / 2;
 }
 export const easeAt = ([x1, y1, x2, y2]: number[], t: number) => bezier(y1, y2, resolver(x1, x2, t));
+// Lo que tarda el cometa en recorrer la curva y su avance (la misma curva que los trazos de
+// panel.css): las cifras que lo acompañan suben con estos dos, así número y línea llegan juntos.
+export const DURACION_COMETA_MS = DURACION * 1000;
+export const avancePanel = (t: number) => easeAt(EASE, t);
 const timeAtProgress = ([x1, y1, x2, y2]: number[], p: number) => bezier(x1, x2, resolver(y1, y2, p));
 
 const rgb = (hex: string): [number, number, number] => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };

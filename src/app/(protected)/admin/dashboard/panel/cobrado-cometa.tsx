@@ -2,8 +2,9 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { useCifraAnimada } from '@/hooks/use-cifra-animada';
 import { curva, plata, porcentaje, variacion, type Balde } from './utilidades';
-import { animarCometa, type SerieCometa } from './cometa-canvas';
+import { animarCometa, avancePanel, DURACION_COMETA_MS, type SerieCometa } from './cometa-canvas';
 
 const W = 720, H = 240, X0 = 14, X1 = 706;
 // Las paletas del cometa: la del período (la dorada de la librería) y una apagada para el comparado.
@@ -32,6 +33,9 @@ export function CobradoCometa({ titulo, baldes, total, anteriorTotal, compara, p
     return { puntos, linea: curva(puntos), anterior: anteriores ? curva(anteriores) : null, x, y };
   }, [baldes, n, hayComparacion]);
   const cambio = variacion(total, anteriorTotal);
+  // Al entrar, el total sube desde 0 con la cabeza del cometa: misma duración y misma curva (con un
+  // solo punto no hay cometa y cuenta con la curva de siempre).
+  const totalMostrado = useCifraAnimada(total, n >= 2 ? { duracion: DURACION_COMETA_MS, curva: avancePanel } : undefined);
   // Cambia la clave cuando cambian los datos: el cometa vuelve a pasar con cada filtro.
   const firma = baldes.map((b) => b.total).join('-');
   const etiquetas = useMemo(() => {
@@ -69,7 +73,7 @@ export function CobradoCometa({ titulo, baldes, total, anteriorTotal, compara, p
       <div className="space-y-1.5">
         <h2 id={`${uid}-t`} className="text-sm font-medium text-muted-foreground">{titulo}</h2>
         <div className="flex flex-wrap items-baseline gap-3">
-          <span className="gm-tnum text-[40px] font-bold leading-none tracking-[-0.03em] sm:text-[44px]">{formato(total)}</span>
+          <span className="gm-tnum text-[40px] font-bold leading-none tracking-[-0.03em] sm:text-[44px]">{formato(totalMostrado)}</span>
           {cambio !== null && (
             <span className={cn('inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-semibold', cambio >= 0 ? 'bg-gm-ok/10 text-gm-ok' : 'bg-gm-falta/10 text-[#FF8A7D]')}>
               <span aria-hidden>{cambio >= 0 ? '▲' : '▼'}</span>{cambio >= 0 ? 'Subió' : 'Bajó'} {porcentaje(cambio)}

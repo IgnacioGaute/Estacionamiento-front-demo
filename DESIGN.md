@@ -210,11 +210,24 @@ por bordes cálidos. Las tarjetas llevan «hebras» (líneas diagonales finas qu
 abajo) en vez de un gris más claro. Las sombras quedan para lo que flota, y los botones y la patente
 tienen un relieve interno abajo, como piezas físicas.
 
+**La administración es de vidrio** (pedido del dueño, 2026-12-22). Dentro del `<main data-transiciones>`
+del admin, las tarjetas, tablas y paneles (los mismos contenedores que llevan hebras) son
+semitransparentes sobre un fondo ambiental hecho solo con los colores del sistema: un resplandor del
+amarillo de señalización arriba a la derecha, uno naranja abajo a la izquierda y un cálido neutro, muy
+tenues. El panel lleva desenfoque de 16px, borde fino al 8,5% del texto, un reflejo discreto arriba en
+lugar de las hebras y una sombra suave; un panel dentro de otro no vuelve a desenfocar. Solo el fondo
+es transparente: el texto y los datos quedan nítidos. Las tablas llevan el encabezado translúcido,
+separadores al 7% y la fila resaltada al pasar el mouse. Con «reducir transparencia» o sin soporte de
+desenfoque, el panel vuelve a ser casi opaco. Los tokens están en `globals.css` (`--gm-vidrio-*`). La
+operación (fuera del admin) sigue plana, con hebras. No usar los violetas, turquesas ni rosas de la
+referencia.
+
 **Shadow Vocabulary:**
 - Diálogo: `0 30px 80px -12px rgba(0,0,0,0.7)`; hoja del celular `0 -20px 60px -12px rgba(0,0,0,0.6)`.
 - Barra del celular: `0 18px 40px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.04)`.
 - Tarjeta amarilla «Adentro ahora»: `0 18px 40px -16px rgba(0,0,0,0.7)`.
 - Relieve de botón: `inset 0 -2px 0 rgba(0,0,0,0.18)`.
+- Panel de vidrio (admin): `inset 0 1px 0 hsl(38 40% 95% / 0.07), 0 1px 2px rgb(0 0 0 / 0.35), 0 22px 44px -24px rgb(0 0 0 / 0.8)`.
 
 ## Shapes
 
@@ -235,7 +248,7 @@ de precaución (5–6px de rayado amarillo y tinta a 45°).
 
 **Segmentado (Rubber Segment).** Pista oscura y pastilla amarilla que se estira al cambiar de opción; con muchas opciones se desliza de costado. Respeta «reducir movimiento».
 
-**Tarjeta.** Fondo negro con hebras, borde en línea, radio 22px.
+**Tarjeta.** Fondo negro con hebras, borde en línea, radio 22px. En la administración, de vidrio (ver «Elevation & Depth»): al pasar de una pantalla a otra, los contenedores viajan y cambian de tamaño hasta su lugar nuevo, con el mismo vidrio (`components/transicion-paneles.tsx`).
 
 **Diálogo de acción.** Hoja apoyada abajo en el celular, centrada desde sm; cinta de precaución arriba, título en Oswald, pie fijo con el botón principal.
 
