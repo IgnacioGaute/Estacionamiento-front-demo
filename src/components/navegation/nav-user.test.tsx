@@ -15,6 +15,8 @@ jest.mock('@/app/(protected)/admin/other-payments/components/create-other-paymen
   CreateOtherPaymentDialog: ({ open }: { open: boolean }) => (open ? <div role="dialog" aria-label="Gastos e ingresos" /> : null),
 }));
 jest.mock('./install-app-menu-item', () => ({ InstallAppMenuItem: () => null }));
+jest.mock('./notificaciones-menu-item', () => ({ NotificacionesMenuItem: () => <div>Activar notificaciones</div> }));
+jest.mock('@/lib/notificaciones-push', () => ({ soportadas: () => false }));
 
 const userNav = { name: 'Álvaro García', email: 'usuario@example.test', avatar: '', role: 'ADMIN' as const };
 beforeAll(() => {

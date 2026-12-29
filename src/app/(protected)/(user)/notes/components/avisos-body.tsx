@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from '
 import { useSession } from 'next-auth/react';
 import dayjs from 'dayjs';
 import Link from 'next/link';
-import { CalendarDays, Car, CheckCheck, ChevronDown, ChevronRight, Inbox, MessageSquare, RotateCcw, Search, SlidersHorizontal, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { CalendarDays, Car, CheckCheck, ChevronDown, ChevronRight, Inbox, Megaphone, MessageSquare, RotateCcw, Search, SlidersHorizontal, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FilasAvisosCargando } from './cargando';
 import { AppDatePicker } from '@/components/app-date-picker';
@@ -28,15 +28,16 @@ const horaAR = (d: Date) => new Intl.DateTimeFormat('es-AR', { timeZone: ZONA, h
 const fechaCorta = (v: string) => dayjs(v).format('DD/MM/YY');
 
 // El origen agrupa los avisos como el filtro del backend (notes.service): los del equipo, y los que
-// deja la operación sobre vehículos, caja o clientes.
+// deja la operación sobre vehículos, caja o clientes; y lo que escribe la plataforma (administración).
 const ORIGENES: Record<Exclude<OrigenAviso, 'TODOS'>, { label: string; Icono: LucideIcon }> = {
   EQUIPO: { label: 'Del equipo', Icono: MessageSquare },
   VEHICULOS: { label: 'Vehículos', Icono: Car },
   CAJA: { label: 'Caja y turnos', Icono: Wallet },
   CLIENTES: { label: 'Clientes', Icono: Users },
+  PLATAFORMA: { label: 'De la plataforma', Icono: Megaphone },
 };
 const origenDe = (n: Note): Exclude<OrigenAviso, 'TODOS'> =>
-  !n.sourceKey ? 'EQUIPO' : n.sourceType === 'TICKET' ? 'VEHICULOS' : n.sourceType === 'CAJA' || n.sourceType === 'TURNO' ? 'CAJA' : 'CLIENTES';
+  !n.sourceKey ? 'EQUIPO' : n.sourceType === 'TICKET' ? 'VEHICULOS' : n.sourceType === 'CAJA' || n.sourceType === 'TURNO' ? 'CAJA' : n.sourceType === 'PLATAFORMA' ? 'PLATAFORMA' : 'CLIENTES';
 
 const SIN_FILTROS: Required<FiltrosAvisos> = { estado: 'TODOS', origen: 'TODOS', desde: '', hasta: '', autor: '' };
 // Igual que DIAS_PENDIENTE en el backend: lo para revisar deja de contar después de una semana.
@@ -65,6 +66,11 @@ const QUE_ES: Record<string, Explicacion | ((n: Note) => Explicacion)> = {
   'Recargo de cuenta': { que: 'Agregó un recargo a la cuenta de un inquilino.', etiqueta: 'Motivo' },
   'Bonificación de cuenta': { que: 'Bonificó parte de lo que debía un inquilino.', etiqueta: 'Motivo' },
   'Anulación de cuenta': { que: 'Anuló un movimiento de la cuenta de un inquilino.', etiqueta: 'Motivo' },
+  // Los que publica el sistema solo, para la administración: el texto ya es el detalle.
+  'Deuda vencida de inquilinos': { que: 'Se venció lo que debían o pasaron más días de atraso.', etiqueta: '' },
+  'Resumen de inquilinos': { que: 'Los que siguen con deuda vencida esta semana.', etiqueta: '' },
+  'Abonos sin cargar': { que: 'Faltan cargar abonos de este mes.', etiqueta: '' },
+  'Aviso de la plataforma': { que: '', etiqueta: '' },
   'Devolución a inquilino': { que: 'Le devolvió dinero a un inquilino.', etiqueta: 'Motivo' },
 };
 const explicacion = (n: Note): Explicacion | null => {
@@ -76,7 +82,9 @@ const explicacion = (n: Note): Explicacion | null => {
 // Adónde ir para verlo, si hay una pantalla: la cuenta del inquilino o el historial de turnos (solo
 // administración; el operador no entra a esas pantallas).
 const destino = (n: Note, esAdmin: boolean): { href: string; label: string } | null => {
-  if (!esAdmin || !n.sourceKey || !n.sourceId) return null;
+  if (!esAdmin || !n.sourceKey) return null;
+  if (n.sourceType === 'INQUILINOS') return n.origin === 'Abonos sin cargar' ? { href: '/renters', label: 'Ir a Inquilinos' } : { href: '/notes?tab=inquilinos', label: 'Ver inquilinos con deuda' };
+  if (!n.sourceId) return null;
   if (n.sourceType === 'CUENTA' || n.sourceType === 'RENTER') return { href: `/renters/${n.sourceId}`, label: 'Ver inquilino' };
   if (n.sourceType === 'TURNO' || n.sourceType === 'CAJA') return { href: '/admin/caja/turnos', label: 'Ver turnos' };
   return null;
@@ -88,7 +96,7 @@ type Bloque = { clave: string; avisos: Note[] };
 const porPersona = (lista: Note[]): Bloque[] => {
   const bloques = new Map<string, Note[]>();
   for (const n of lista) {
-    const clave = n.user?.id ?? (n.sourceKey ? 'sin-autor' : 'equipo');
+    const clave = n.user?.id ?? (n.sourceType === 'PLATAFORMA' || n.sourceType === 'INQUILINOS' ? n.sourceType : n.sourceKey ? 'sin-autor' : 'equipo');
     bloques.set(clave, [...(bloques.get(clave) ?? []), n]);
   }
   return [...bloques].map(([clave, avisos]) => ({ clave, avisos }));
@@ -209,10 +217,11 @@ export function AvisosBody({ inicial }: { inicial: ListaAvisos | null }) {
   }
   // Gratuita: sin caja ni clientes. Solo cocheras mensuales: sin avisos de vehículos.
   const origenes = (Object.keys(ORIGENES) as (keyof typeof ORIGENES)[])
-    .filter((o) => cobroHabilitado || o === 'EQUIPO' || o === 'VEHICULOS')
+    .filter((o) => cobroHabilitado || o === 'EQUIPO' || o === 'VEHICULOS' || o === 'PLATAFORMA')
+    .filter((o) => esAdmin || o !== 'PLATAFORMA')
     .filter((o) => ticketsHabilitados || o !== 'VEHICULOS');
   const autor = (n: Note) => n.user?.id && n.user.id === yo ? 'Vos'
-    : [n.user?.firstName, n.user?.lastName].filter(Boolean).join(' ') || (n.sourceKey ? 'Autor no registrado' : 'Equipo');
+    : [n.user?.firstName, n.user?.lastName].filter(Boolean).join(' ') || (n.sourceType === 'PLATAFORMA' ? 'Plataforma' : n.sourceType === 'INQUILINOS' ? 'Sistema' : n.sourceKey ? 'Autor no registrado' : 'Equipo');
 
   // Período, origen y autor van en «Más filtros» en el celular: eran 12 controles antes del primer
   // aviso. En la computadora se ven siempre. Se ocultan con CSS (no se desmontan) y se abren solos
@@ -230,7 +239,7 @@ export function AvisosBody({ inicial }: { inicial: ListaAvisos | null }) {
           <span aria-hidden>·</span><span>{datos.resumen.hoy} {datos.resumen.hoy === 1 ? 'publicado' : 'publicados'} hoy</span>
           <span aria-hidden>·</span><span>{datos.resumen.total} en la cartelera</span>
           {/* Por qué un descuento con motivo no suma: lo dice una vez, no en cada aviso. */}
-          <span className="basis-full text-xs">Quedan para revisar las diferencias de caja, los cierres de administración, las correcciones y los mensajes del equipo de los últimos {DIAS_PENDIENTE} días. El resto queda acá para consultar.</span>
+          <span className="basis-full text-xs">Quedan para revisar las diferencias de caja, los cierres de administración, las correcciones{esAdmin ? ', los avisos de inquilinos y de la plataforma' : ''} y los mensajes del equipo de los últimos {DIAS_PENDIENTE} días. El resto queda acá para consultar.</span>
         </> : <Cargando texto="Cargando resumen…" className="contents"><Hueso className="h-4 w-80 max-w-full" /></Cargando>}
       </section>
 
@@ -353,9 +362,11 @@ export function AvisosBody({ inicial }: { inicial: ListaAvisos | null }) {
               </time>
             </div>
             {que?.que && <p className="mt-1 text-[13px] font-medium text-foreground">{que.que}</p>}
-            {n.context && <p className="gm-mono mt-0.5 break-words text-xs text-muted-foreground">{n.context}</p>}
+            {n.context && (n.sourceType === 'PLATAFORMA'
+              ? <h4 className="mt-1.5 break-words text-[15px] font-semibold">{n.context}</h4>
+              : <p className="gm-mono mt-0.5 break-words text-xs text-muted-foreground">{n.context}</p>)}
             <p className={cn('mt-2 whitespace-pre-wrap break-words text-[14px] leading-relaxed', nuevo ? 'text-foreground' : 'text-gm-texto-2')}>
-              {que && <span className="mr-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">{que.etiqueta}:</span>}
+              {que?.etiqueta && <span className="mr-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">{que.etiqueta}:</span>}
               {n.description}
             </p>
             {ver && (

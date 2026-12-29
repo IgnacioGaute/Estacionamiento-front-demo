@@ -15,6 +15,7 @@ jest.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: '
 jest.mock('@/components/tenant-provider', () => ({ useTenant: () => ({ playaId: 'p1', inquilinosEnabled: estado.inquilinos, context: { playas: [{ id: 'p1', nombre: 'Playa Centro' }] } }) }));
 jest.mock('@/actions/cuentas/cuentas.action', () => ({ getDeudoresAction: jest.fn(), marcarDeudasVistasAction: jest.fn() }));
 jest.mock('./avisos-body', () => ({ AvisosBody: () => <p>Lista de avisos</p> }));
+jest.mock('./aviso-de-otra-playa', () => ({ AvisoDeOtraPlaya: () => null }));
 
 const deudores: Deudores = {
   cantidad: 2, total: 75000, masDe60: 1, nuevos: 1,

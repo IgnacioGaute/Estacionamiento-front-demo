@@ -27,6 +27,7 @@ import {
   ScanLine,
   ScrollText,
   Settings,
+  Megaphone,
   Tag,
   Pencil,
   Ticket,
@@ -74,6 +75,7 @@ const ACCIONES: Record<
 > = {
   EMPRESA_CREADA: { texto: "Creó la empresa", categoria: "plataforma", Icono: Building2 },
   EMPRESA_EDITADA: { texto: "Editó los datos de la empresa", categoria: "plataforma", Icono: Building2 },
+  AVISO_ENVIADO: { texto: "Le envió un aviso", categoria: "plataforma", Icono: Megaphone },
   EMPRESA_SUSPENDIDA: { texto: "Suspendió la empresa", categoria: "plataforma", Icono: Building2, destructiva: true },
   EMPRESA_ACTIVA: { texto: "Reactivó la empresa", categoria: "plataforma", Icono: Building2 },
   EMPRESA_REACTIVADA: { texto: "Reactivó la empresa", categoria: "plataforma", Icono: Building2 },

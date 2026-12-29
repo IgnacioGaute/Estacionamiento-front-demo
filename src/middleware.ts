@@ -40,7 +40,7 @@ export default async function middleware(req: NextRequest) {
 
   // La elección es por cuenta: una sesión nueva no hereda la playa de otra persona.
   const platformHome = PLATFORM_HOME;
-  const platformRoutes = [platformHome, "/admin/metricas", "/admin/planes"];
+  const platformRoutes = [platformHome, "/admin/metricas", "/admin/planes", "/admin/avisos"];
   const enPlataforma = platformRoutes.some(
     (ruta) =>
       nextUrl.pathname === ruta || nextUrl.pathname.startsWith(ruta + "/"),

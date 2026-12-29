@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import {
   AlertTriangle,
   ArrowLeft,
+  Megaphone,
   CalendarDays,
   Check,
   CreditCard,
@@ -416,10 +417,18 @@ export function EmpresaDetalle({ empresaId }: { empresaId: string }) {
   return (
     <div className="space-y-5">
       {/* La ruta completa ya está en la barra superior: acá sólo la salida. */}
-      <Link href="/admin/empresas" className={`${botonSecundario} h-9 w-fit rounded-[10px] px-3 text-[13px]`}>
-        <ArrowLeft className="size-[15px]" />
-        Empresas
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link href="/admin/empresas" className={`${botonSecundario} h-9 w-fit rounded-[10px] px-3 text-[13px]`}>
+          <ArrowLeft className="size-[15px]" />
+          Empresas
+        </Link>
+        {empresa.estado !== "BAJA" && (
+          <Link href={`/admin/avisos?empresa=${empresa.id}`} className={`${botonSecundario} h-9 w-fit rounded-[10px] px-3 text-[13px]`}>
+            <Megaphone className="size-[15px]" />
+            Enviar aviso
+          </Link>
+        )}
+      </div>
 
       <section aria-label="Empresa" className="border-b border-[#211F1B] pb-5">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center">

@@ -4,7 +4,7 @@ import {
   OperationalContext,
   selectPlayaAction,
 } from "@/actions/tenancy/context.action";
-import { signOut } from "next-auth/react";
+import { cerrarSesion } from "@/lib/cerrar-sesion";
 import { Check, ChevronDown, MapPin } from "lucide-react";
 import {
   DropdownMenu,
@@ -161,7 +161,7 @@ export function NoPlaya({ message }: { message?: string }) {
         <button className="underline" onClick={() => window.location.reload()}>
           Ya me asignaron una playa
         </button>
-        <button className="block underline" onClick={() => signOut()}>
+        <button className="block underline" onClick={() => cerrarSesion()}>
           Cerrar sesión
         </button>
       </main>
@@ -180,7 +180,7 @@ export function NoPlaya({ message }: { message?: string }) {
             : "Todavía no tenés playas disponibles. Pedile al administrador que te asigne una.")}
       </p>
       <PlayaSelector />
-      <button className="underline" onClick={() => signOut()}>
+      <button className="underline" onClick={() => cerrarSesion()}>
         Cerrar sesión
       </button>
     </main>

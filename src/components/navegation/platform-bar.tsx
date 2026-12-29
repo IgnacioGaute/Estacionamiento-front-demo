@@ -22,6 +22,7 @@ const TITULOS: Record<string, string> = {
   empresas: "Empresas",
   metricas: "Métricas",
   planes: "Planes y cobros",
+  avisos: "Avisos",
 };
 
 export function PlatformBar() {

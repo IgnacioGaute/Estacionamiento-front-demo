@@ -6,6 +6,7 @@ import type { ListaAvisos } from '@/types/note.type';
 import { useDeudasHabilitadas, useDeudores } from '@/hooks/use-deudores';
 import { AvisosBody } from './avisos-body';
 import { DeudasInquilinos } from './deudas-inquilinos';
+import { AvisoDeOtraPlaya } from './aviso-de-otra-playa';
 
 type Pestana = 'avisos' | 'inquilinos';
 
@@ -19,7 +20,7 @@ export function AvisosPestanas({ inicial }: { inicial: ListaAvisos | null }) {
   const router = useRouter();
   const pathname = usePathname();
   const pestana: Pestana = habilitadas && params?.get('tab') === 'inquilinos' ? 'inquilinos' : 'avisos';
-  if (!habilitadas) return <AvisosBody inicial={inicial} />;
+  if (!habilitadas) return <><AvisoDeOtraPlaya /><AvisosBody inicial={inicial} /></>;
   const elegir = (p: Pestana) => router.replace(p === 'inquilinos' ? `${pathname}?tab=inquilinos` : pathname, { scroll: false });
   const opciones: { id: Pestana; label: string; cantidad?: number; nuevas?: number }[] = [
     { id: 'avisos', label: 'Avisos' },
@@ -27,6 +28,7 @@ export function AvisosPestanas({ inicial }: { inicial: ListaAvisos | null }) {
   ];
   return (
     <div className="flex flex-col gap-5">
+      <AvisoDeOtraPlaya />
       <div role="tablist" aria-label="Qué ver" className="flex w-max max-w-full gap-1 rounded-full border border-gm-line-strong bg-gm-surface p-1">
         {opciones.map((o) => {
           const activa = pestana === o.id;

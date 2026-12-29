@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Building2, CreditCard, LayoutDashboard } from 'lucide-react';
+import { Building2, CreditCard, LayoutDashboard, Megaphone } from 'lucide-react';
 import {
   Sidebar,
   SidebarContent,
@@ -79,6 +79,7 @@ export function SuperAdminSidebar(props: React.ComponentProps<typeof Sidebar>) {
       // Las que deben: la misma regla que el filtro «Deben» de Empresas y «Para cobrar» de Planes.
       cuenta: empresas.filter((e) => cuentaDebe(e.suscripcion)).length || undefined,
     },
+    { titulo: 'Avisos', url: '/admin/avisos', Icono: Megaphone, activo: pathname.startsWith('/admin/avisos') },
   ];
 
   return (

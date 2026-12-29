@@ -19,7 +19,7 @@ export type Note = {
 }
 
 export type EstadoAviso = 'TODOS' | 'SIN_LEER' | 'LEIDOS';
-export type OrigenAviso = 'TODOS' | 'EQUIPO' | 'VEHICULOS' | 'CAJA' | 'CLIENTES';
+export type OrigenAviso = 'TODOS' | 'EQUIPO' | 'VEHICULOS' | 'CAJA' | 'CLIENTES' | 'PLATAFORMA';
 export type FiltrosAvisos = { estado?: EstadoAviso; origen?: OrigenAviso; desde?: string; hasta?: string; autor?: string };
 
 // La cartelera: la página de avisos, cuáles siguen pendientes para quien lee, cuántos hay en cada

@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LogOut,
   MapPin,
+  Megaphone,
   Banknote,
   Plus,
   TicketIcon,
@@ -26,7 +27,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { signOut } from 'next-auth/react';
+import { cerrarSesion } from '@/lib/cerrar-sesion';
 import Link from 'next/link';
 import { useTenant } from '@/components/tenant-provider';
 import { seccionesAdmin } from './secciones-admin';
@@ -38,6 +39,7 @@ import { useDeudores } from '@/hooks/use-deudores';
 import { corto } from '@/components/plataforma/formato';
 import { cn } from '@/lib/utils';
 import { InstallAppMenuItem } from './install-app-menu-item';
+import { NotificacionesMenuItem } from './notificaciones-menu-item';
 import { HojaDeRama, Rama as RamaMenu } from './branched-menu';
 import DesktopBranchedMenu, { type BranchedMenuItem } from './desktop-branched-menu';
 import { ParkingMark } from '@/components/brand/logo';
@@ -346,6 +348,7 @@ export function OperationalNavUser({
           </DropdownMenuItem>}
 
           <InstallAppMenuItem />
+          {esAdmin && <NotificacionesMenuItem />}
 
           <DropdownMenuSeparator className="bg-border/40 -mx-1.5 my-1" />
 
@@ -357,7 +360,7 @@ export function OperationalNavUser({
             </a>
           </DropdownMenuItem>}
           <DropdownMenuItem
-            onClick={() => signOut()}
+            onClick={() => cerrarSesion()}
             className="desktop-user-action desktop-user-action--danger min-h-11 cursor-pointer gap-3 rounded-lg px-3 py-2 text-sm text-gm-peligro transition-colors duration-150 hover:bg-destructive/15 focus:bg-destructive/15 lg:min-h-[38px] lg:gap-2.5 lg:px-2.5 lg:py-1.5 lg:text-[13px]"
           >
             <LogOut className="size-3.5" />
@@ -455,6 +458,13 @@ function PlatformNavUser({
             Nueva empresa
           </Link>
         </DropdownMenuItem>
+        <DropdownMenuItem asChild className={item}>
+          <Link href="/admin/avisos">
+            <Megaphone className="size-3.5 text-muted-foreground" />
+            Avisos a las empresas
+          </Link>
+        </DropdownMenuItem>
+        <NotificacionesMenuItem />
 
         <DropdownMenuSeparator className="-mx-1.5 my-1 bg-border/40" />
 
@@ -465,7 +475,7 @@ function PlatformNavUser({
           </a>
         </DropdownMenuItem>
         <DropdownMenuItem
-          onClick={() => signOut()}
+          onClick={() => cerrarSesion()}
           className="cursor-pointer gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-gm-peligro transition-colors duration-150 hover:bg-destructive/15 focus:bg-destructive/15"
         >
           <LogOut className="size-3.5" />

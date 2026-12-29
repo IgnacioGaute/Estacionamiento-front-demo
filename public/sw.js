@@ -34,3 +34,21 @@ self.addEventListener('fetch', event => {
     return Response.redirect(new URL('/offline.html', self.location.origin), 302);
   })());
 });
+// Los avisos para la administración (ver src/lib/notificaciones-push.ts): los muestra el celular o la
+// computadora aunque el sistema esté cerrado. Lo mismo queda siempre en Avisos.
+self.addEventListener('push', event => {
+  let aviso = {};
+  try { aviso = event.data.json(); } catch { /* sin datos legibles se muestra igual: el navegador lo exige */ }
+  const url = new URL(typeof aviso.ruta === 'string' ? aviso.ruta : '/', self.location.origin);
+  const destino = url.origin === self.location.origin ? url : new URL('/', self.location.origin);
+  if (aviso.playaId) destino.searchParams.set('playa', aviso.playaId);
+  event.waitUntil(self.registration.showNotification(aviso.titulo || 'Estacionamiento', {
+    body: aviso.cuerpo || 'Tenés un aviso nuevo.', icon: '/icon-192.png', tag: aviso.etiqueta || undefined,
+    renotify: !!aviso.etiqueta, data: { url: destino.href },
+  }));
+});
+// Siempre en una ventana propia: llevar a otra pantalla la que está abierta cortaría un cobro a medio hacer.
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow(event.notification.data?.url || '/'));
+});
