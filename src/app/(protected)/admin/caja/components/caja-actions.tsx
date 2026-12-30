@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Cifra, Etiqueta, Iniciales, money, Pill } from '@/components/turno-ui';
 import { TurnoBar, CashMovementForm } from '@/app/(protected)/(user)/tickets/components/turno-bar';
 import { TurnosHistorialPanel } from './turnos-historial-panel';
+import { abiertaDesde, diasAbierta, haceDias } from '@/utils/caja-abierta';
 export function CajaActions({ shiftsEnabled = false }: { shiftsEnabled?: boolean }) {
   const [revision, setRevision] = useState(0);
   const [context, setContext] = useState<CashContext | null>(null);
@@ -55,11 +56,13 @@ export function CajaActions({ shiftsEnabled = false }: { shiftsEnabled?: boolean
         {legacy.length > 0 && <div className="space-y-3 rounded-2xl border border-gm-atencion/40 bg-gm-atencion/[0.05] p-4"><div><p className="text-sm font-semibold">Turnos anteriores pendientes de cierre</p><p className="mt-1 text-xs text-muted-foreground">Contá el efectivo y cerralos antes de abrir una caja nueva.</p></div><ul className="divide-y divide-gm-atencion/20">{legacy.map(t => <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5"><span className="flex items-center gap-3"><Iniciales nombre={t.nombre} className="size-8 text-xs" /><span className="text-sm">{t.nombre} · <span className="tabular-nums">{money(t.efectivoDisponible ?? 0)}</span></span></span><TurnoBar turnoId={t.id} revision={revision} /></li>)}</ul></div>}
         <div className="grid items-start gap-4 lg:grid-cols-2">{cajas.map(caja => {
           const operadores = turnos.filter(t => t.cajaId === caja.id);
+          const dias = diasAbierta(caja.session?.fechaApertura);
           return <article key={caja.id} className="overflow-hidden rounded-[22px] border border-gm-line bg-gm-surface-2/50">
             <div className="space-y-4 p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0"><h3 className="text-base font-bold">{caja.nombre}</h3><p className="mt-0.5 text-xs text-muted-foreground">{caja.session ? `En uso por ${operadores.map(o => o.nombre).join(', ') || 'un operador'}` : 'Libre'}</p></div>
-                <Pill tono={caja.session ? 'ok' : 'neutro'}>{caja.session ? 'En uso' : 'Libre'}</Pill>
+                <div className="min-w-0"><h3 className="text-base font-bold">{caja.nombre}</h3><p className="mt-0.5 text-xs text-muted-foreground">{caja.session ? `En uso por ${operadores.map(o => o.nombre).join(', ') || 'un operador'}` : 'Libre'}</p>
+                  {caja.session?.fechaApertura && <p className={'mt-0.5 text-xs ' + (dias ? 'font-semibold text-gm-atencion' : 'text-muted-foreground')}>Abierta desde el {abiertaDesde(caja.session.fechaApertura)}</p>}</div>
+                <Pill tono={dias ? 'aviso' : caja.session ? 'ok' : 'neutro'}>{dias ? `Sin cerrar ${haceDias(dias)}` : caja.session ? 'En uso' : 'Libre'}</Pill>
               </div>
               <div><p className="text-xs text-muted-foreground">{caja.session ? 'Efectivo esperado de esta caja' : 'Fondo para la próxima apertura'}</p><Cifra value={caja.efectivoDisponible ?? 0} className="mt-1.5" /></div>
             </div>

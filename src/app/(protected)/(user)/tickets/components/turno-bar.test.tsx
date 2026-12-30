@@ -458,6 +458,21 @@ test('confirma el fondo recibido y suma cambio con botones, conservando diferenc
   await waitFor(() => expect(openTurnoAction).toHaveBeenCalledWith(expect.objectContaining({ fondoInicial: 41000, cambioAgregado: 1000 })));
 });
 
+test('con la misma caja abierta de días anteriores, el operador ve que tiene que cerrarla y volver a abrirla', async () => {
+  const conCaja = (horas: number) => ({ context: { ...context(shift()), cajas: [{ ...caja, session: { id: 'sesion', fechaApertura: new Date(Date.now() - horas * 3_600_000).toISOString() } } as CajaContext] } });
+  jest.mocked(getCashContextAction).mockResolvedValue(conCaja(50));
+  const { unmount } = render(<TurnoBar variant="pill" />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Caja sin cerrar hace 2 días' }));
+  expect(await screen.findByRole('note')).toHaveTextContent(/Tu caja está abierta desde el .*volvé a abrirla/);
+  expect(screen.getByRole('button', { name: 'Cerrar mi turno y contar la caja' })).toBeInTheDocument();
+  unmount();
+  // Un turno largo que cruza la medianoche no es una caja sin cerrar.
+  jest.mocked(getCashContextAction).mockResolvedValue(conCaja(14));
+  render(<TurnoBar variant="pill" />);
+  fireEvent.click(await screen.findByRole('button', { name: /^Turno abierto/ }));
+  await screen.findByRole('region', { name: 'Tu turno en curso' });
+  expect(screen.queryByRole('note')).not.toBeInTheDocument();
+});
 test('operadores no ven las acciones de retiro ni aporte, incluso en su propia caja', async () => {
   jest.mocked(useSession).mockReturnValue({ data: { user: { ...user, role: 'USER' } }, status: 'authenticated' } as ReturnType<typeof useSession>);
   jest.mocked(getCashContextAction).mockResolvedValue({ context: context(shift()) });

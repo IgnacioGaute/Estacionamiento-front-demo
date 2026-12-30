@@ -23,6 +23,16 @@ test('agrupa los usuarios por caja y suma cada saldo una sola vez', async () => 
   if (process.env.TURNOS_VISUAL_QA) writeFileSync('../estacionamiento-back-demo/.tmp/turnos-panel.html', view.container.innerHTML);
   fireEvent.click(screen.getByRole('button', { name: 'Actualizar' })); await waitFor(() => expect(getCashContextAction).toHaveBeenCalledTimes(2));
 });
+test('muestra desde cuándo está abierta la caja y resalta la que lleva días sin cerrarse', async () => {
+  const hace = (horas: number) => new Date(Date.now() - horas * 3_600_000).toISOString();
+  const [principal, lateral] = context.cajas!;
+  jest.mocked(getCashContextAction).mockResolvedValue({ context: { ...context, cajas: [
+    { ...principal, session: { ...principal.session!, fechaApertura: hace(75) } }, { ...lateral, session: { ...lateral.session!, fechaApertura: hace(20) } }] } });
+  render(<CajaActions shiftsEnabled />);
+  expect(await screen.findByText('Sin cerrar hace 3 días')).toBeInTheDocument();
+  expect(screen.getByText('En uso')).toBeInTheDocument();
+  expect(screen.getAllByText(/^Abierta desde el /)).toHaveLength(2);
+});
 test('una consulta fallida puede reintentarse', async () => {
   jest.mocked(getCashContextAction).mockResolvedValueOnce({ error: 'No se pudo consultar la caja' }); render(<CajaActions shiftsEnabled />);
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo consultar la caja');

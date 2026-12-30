@@ -58,6 +58,7 @@ const QUE_ES: Record<string, Explicacion | ((n: Note) => Explicacion)> = {
     ? { que: 'Abrió la caja y dejó una nota.', etiqueta: 'Nota' }
     : { que: 'Abrió la caja y lo que recibió no coincidió con lo que dejó el turno anterior.', etiqueta: 'Motivo' },
   'Conteo de relevo': { que: 'Contó la caja en un cambio de operador y no coincidió con lo esperado.', etiqueta: 'Detalle' },
+  'Caja sin cerrar': { que: 'La misma caja sigue abierta desde hace un día o más.', etiqueta: '' },
   'Retiro de caja': { que: 'Retiró efectivo de la caja.', etiqueta: 'Motivo' },
   'Aporte de caja': { que: 'Agregó efectivo a la caja.', etiqueta: 'Motivo' },
   'Operación sin conexión': { que: 'Hizo una operación sin conexión que se registró después, al volver la señal.', etiqueta: 'Operación' },
@@ -221,7 +222,7 @@ export function AvisosBody({ inicial }: { inicial: ListaAvisos | null }) {
     .filter((o) => esAdmin || o !== 'PLATAFORMA')
     .filter((o) => ticketsHabilitados || o !== 'VEHICULOS');
   const autor = (n: Note) => n.user?.id && n.user.id === yo ? 'Vos'
-    : [n.user?.firstName, n.user?.lastName].filter(Boolean).join(' ') || (n.sourceType === 'PLATAFORMA' ? 'Plataforma' : n.sourceType === 'INQUILINOS' ? 'Sistema' : n.sourceKey ? 'Autor no registrado' : 'Equipo');
+    : [n.user?.firstName, n.user?.lastName].filter(Boolean).join(' ') || (n.sourceType === 'PLATAFORMA' ? 'Plataforma' : n.sourceType === 'INQUILINOS' || n.origin === 'Caja sin cerrar' ? 'Sistema' : n.sourceKey ? 'Autor no registrado' : 'Equipo');
 
   // Período, origen y autor van en «Más filtros» en el celular: eran 12 controles antes del primer
   // aviso. En la computadora se ven siempre. Se ocultan con CSS (no se desmontan) y se abren solos
@@ -239,7 +240,7 @@ export function AvisosBody({ inicial }: { inicial: ListaAvisos | null }) {
           <span aria-hidden>·</span><span>{datos.resumen.hoy} {datos.resumen.hoy === 1 ? 'publicado' : 'publicados'} hoy</span>
           <span aria-hidden>·</span><span>{datos.resumen.total} en la cartelera</span>
           {/* Por qué un descuento con motivo no suma: lo dice una vez, no en cada aviso. */}
-          <span className="basis-full text-xs">Quedan para revisar las diferencias de caja, los cierres de administración, las correcciones{esAdmin ? ', los avisos de inquilinos y de la plataforma' : ''} y los mensajes del equipo de los últimos {DIAS_PENDIENTE} días. El resto queda acá para consultar.</span>
+          <span className="basis-full text-xs">Quedan para revisar las diferencias de caja, los cierres de administración, las correcciones{esAdmin ? ', las cajas sin cerrar, los avisos de inquilinos y de la plataforma' : ''} y los mensajes del equipo de los últimos {DIAS_PENDIENTE} días. El resto queda acá para consultar.</span>
         </> : <Cargando texto="Cargando resumen…" className="contents"><Hueso className="h-4 w-80 max-w-full" /></Cargando>}
       </section>
 

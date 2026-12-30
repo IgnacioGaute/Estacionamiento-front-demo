@@ -31,6 +31,7 @@ import { openTurnoAction } from '@/actions/turnos/open-turno.action';
 import { closeTurnoAction } from '@/actions/turnos/close-turno.action';
 import { addCashMovementAction } from '@/actions/turnos/cajas.action';
 import { SUELDOS_ACTIVOS } from '@/lib/sueldos';
+import { abiertaDesde, diasAbierta, haceDias } from '@/utils/caja-abierta';
 
 const money = (n: number) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n);
 const date = (s: string) => new Date(s).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short' });
@@ -104,6 +105,10 @@ export function TurnoBar({ onUpdated, turnoId, revision = 0, variant = 'button',
   const caja = context?.cajas?.find(c => c.id === (active?.cajaId ?? cajaId));
   // El saldo de la caja abierta solo lo recibe administración (Movimientos de efectivo).
   const saldoAdmin = active?.efectivoDisponible ?? 0;
+  // Cuántos días lleva abierta la caja del turno: a las 00:00 el turno sigue en otro tramo («desde
+  // 00:00») y no se notaba que nadie la cerraba.
+  const cajaDesde = active ? caja?.session?.fechaApertura : undefined;
+  const diasSinCerrar = diasAbierta(cajaDesde);
   const forzando = !!active && active.usuarioApertura?.id !== session?.user?.id;
   const canClose = !!active && (!forzando || esAdmin);
   const openingExpected = caja?.pending?.efectivoParaSiguiente ?? caja?.legacyPending?.efectivoParaSiguiente ?? 0;
@@ -320,8 +325,8 @@ export function TurnoBar({ onUpdated, turnoId, revision = 0, variant = 'button',
       // Sin turno, la píldora dice para qué hace falta: el efectivo no se registra sin turno y el
       // operador se enteraba recién al confirmar un cobro. El ::before lleva el toque a 44 px.
       <button type="button" onClick={abrir} className="relative inline-flex h-[34px] items-center gap-2 rounded-full bg-gm-ink px-3.5 text-[13px] font-bold text-foreground transition-transform before:absolute before:inset-x-0 before:-inset-y-[5px] before:content-[''] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gm-ink focus-visible:ring-offset-2 focus-visible:ring-offset-gm-yellow">
-        <span aria-hidden className={'size-[7px] rounded-full ' + (active ? 'bg-gm-ok' : 'bg-gm-orange motion-safe:animate-pulse')} />
-        {active ? `Turno abierto · ${horaApertura(active.fechaApertura)}` : 'Abrí tu turno para cobrar'}
+        <span aria-hidden className={'size-[7px] rounded-full ' + (active && !diasSinCerrar ? 'bg-gm-ok' : 'bg-gm-orange motion-safe:animate-pulse')} />
+        {active && diasSinCerrar ? `Caja sin cerrar ${haceDias(diasSinCerrar)}` : active ? `Turno abierto · ${horaApertura(active.fechaApertura)}` : 'Abrí tu turno para cobrar'}
       </button>
     ) : (
       <Button variant={variant === 'primary' ? 'default' : 'outline'} size={variant === 'primary' ? 'default' : 'sm'} className={cn(variant === 'primary' && 'h-11 rounded-xl px-5 font-bold')} onClick={abrir}><Wallet className="size-4" />{turnoId ? 'Cerrar turno' : active ? 'Mi turno' : 'Abrir mi turno'}</Button>
@@ -478,6 +483,10 @@ export function TurnoBar({ onUpdated, turnoId, revision = 0, variant = 'button',
                   : <ActionDialogPrimaryButton key="cerrar" type="submit" onClick={e => { if (e.detail > 0 && Date.now() - comparadoEn.current < 700) e.preventDefault(); }} disabled={pending || !closingValid} falta={pending ? undefined : faltaParaCerrar}>{pending ? 'Cerrando…' : 'Confirmar cierre de turno y caja'}</ActionDialogPrimaryButton>}
           </ActionDialogFooter>
         </form> : <><ActionDialogBody className="[&>*]:shrink-0">
+          {!!diasSinCerrar && cajaDesde && <div role="note" className="rounded-2xl border border-gm-atencion/40 bg-gm-atencion/10 p-4 text-sm leading-relaxed">
+            <p className="font-semibold text-gm-atencion">Tu caja está abierta desde el {abiertaDesde(cajaDesde)}</p>
+            <p className="mt-1">Cerrala contando el efectivo y volvé a abrirla. La idea es hacerlo cada día, así las diferencias se encuentran a tiempo.</p>
+          </div>}
           <section aria-label="Tu turno en curso" className="relative overflow-hidden rounded-[22px] bg-gm-yellow text-gm-ink shadow-[0_18px_40px_-16px_rgba(0,0,0,0.7)]">
             <div aria-hidden className="h-2" style={{ backgroundImage: 'repeating-linear-gradient(135deg, hsl(var(--gm-ink)) 0 9px, hsl(var(--gm-yellow)) 9px 18px)' }} />
             <Wallet aria-hidden className="pointer-events-none absolute -bottom-8 -right-8 size-[130px] text-gm-ink/[0.06]" strokeWidth={1.5} />
