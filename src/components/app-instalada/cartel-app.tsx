@@ -97,7 +97,7 @@ export function CartelApp() {
         titulo="Recibí los avisos en este dispositivo"
         texto={rol === 'SUPER_ADMIN'
           ? 'Te avisa cuando hay una transferencia del plan para revisar o se suspende una cuenta, aunque tengas el sistema cerrado.'
-          : 'Te avisa de los turnos con diferencia, las cajas sin cerrar, las deudas de inquilinos y los avisos del equipo, aunque tengas el sistema cerrado. Todo queda también en Avisos.'}
+          : 'Te avisa de los turnos con diferencia, las cajas sin cerrar, las deudas de inquilinos, el vencimiento del plan y los avisos del equipo, aunque tengas el sistema cerrado. Todo queda también en Avisos.'}
         acciones={<><Button type="button" disabled={push.ocupado} onClick={() => void activar()}>{push.ocupado ? 'Activando…' : 'Activar notificaciones'}</Button>{ahoraNo(NOTIFICACIONES)}</>}
       />
     );

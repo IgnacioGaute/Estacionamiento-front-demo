@@ -72,6 +72,7 @@ const QUE_ES: Record<string, Explicacion | ((n: Note) => Explicacion)> = {
   'Resumen de inquilinos': { que: 'Los que siguen con deuda vencida esta semana.', etiqueta: '' },
   'Abonos sin cargar': { que: 'Faltan cargar abonos de este mes.', etiqueta: '' },
   'Aviso de la plataforma': { que: '', etiqueta: '' },
+  'Plan del sistema': { que: '', etiqueta: '' },
   'Devolución a inquilino': { que: 'Le devolvió dinero a un inquilino.', etiqueta: 'Motivo' },
 };
 const explicacion = (n: Note): Explicacion | null => {
@@ -82,8 +83,10 @@ const explicacion = (n: Note): Explicacion | null => {
 };
 // Adónde ir para verlo, si hay una pantalla: la cuenta del inquilino o el historial de turnos (solo
 // administración; el operador no entra a esas pantallas).
-const destino = (n: Note, esAdmin: boolean): { href: string; label: string } | null => {
-  if (!esAdmin || !n.sourceKey) return null;
+const destino = (n: Note, rol?: string): { href: string; label: string } | null => {
+  if ((rol !== 'ADMIN' && rol !== 'SUPER_ADMIN') || !n.sourceKey) return null;
+  // Mi plan es del administrador de la empresa: el super admin la ve desde Plataforma.
+  if (n.origin === 'Plan del sistema') return rol === 'ADMIN' ? { href: '/admin/plan', label: 'Ver mi plan' } : null;
   if (n.sourceType === 'INQUILINOS') return n.origin === 'Abonos sin cargar' ? { href: '/renters', label: 'Ir a Inquilinos' } : { href: '/notes?tab=inquilinos', label: 'Ver inquilinos con deuda' };
   if (!n.sourceId) return null;
   if (n.sourceType === 'CUENTA' || n.sourceType === 'RENTER') return { href: `/renters/${n.sourceId}`, label: 'Ver inquilino' };
@@ -339,7 +342,7 @@ export function AvisosBody({ inicial }: { inicial: ListaAvisos | null }) {
     const nuevo = pendiente(n);
     const { Icono, label } = ORIGENES[origenDe(n)];
     const que = explicacion(n);
-    const ver = destino(n, esAdmin);
+    const ver = destino(n, session?.user?.role);
     return (
       <li key={n.id}>
         <article

@@ -38,6 +38,22 @@ beforeEach(() => {
   jest.mocked(readAllNotesAction).mockResolvedValue(undefined);
 });
 
+test('el aviso del plan lleva a Mi plan, solo al administrador de la empresa', async () => {
+  const plan = { id: 'plan', sourceKey: 'plan:e:2027-01-01:p', sourceType: 'PLATAFORMA', origin: 'Plan del sistema', context: 'El plan está por vencer', description: 'El pago del plan del sistema vence el 01/01/2027.', user: null, date: '2026-12-29', createdAt: new Date('2026-12-29T13:00:00Z') } as unknown as Note;
+  const conPlan = lista({ data: [plan], pendientes: ['plan'] });
+  jest.mocked(listNotesAction).mockResolvedValue(conPlan);
+  try {
+    sesion.role = 'ADMIN';
+    const { unmount } = render(<AvisosBody inicial={conPlan} />);
+    expect(screen.getByRole('heading', { name: 'El plan está por vencer' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver mi plan' })).toHaveAttribute('href', '/admin/plan');
+    unmount();
+    sesion.role = 'SUPER_ADMIN';
+    render(<AvisosBody inicial={conPlan} />);
+    expect(screen.queryByRole('link', { name: 'Ver mi plan' })).not.toBeInTheDocument();
+  } finally { sesion.role = 'USER'; }
+});
+
 const tarjeta = (texto: string) => screen.getByText(texto).closest('article')!;
 
 test('tocar cualquier parte de un aviso pendiente lo marca como leído al instante; editar no cuenta como leer', async () => {
