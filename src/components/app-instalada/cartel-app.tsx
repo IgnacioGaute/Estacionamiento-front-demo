@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react';
 import { BellRing, Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useNotificacionesPush } from '@/hooks/use-notificaciones-push';
+import { anotarApertura } from '@/lib/apertura-app';
 import { esAndroid, esAppInstalada, esIos } from '@/lib/dispositivo';
 import { sincronizarPush } from '@/lib/notificaciones-push';
 import { getInstallPrompt, setInstallPrompt } from '@/lib/pwa-install';
@@ -41,6 +42,7 @@ function Cartel({ icono, titulo, texto, children, acciones }: { icono: ReactNode
 export function CartelApp() {
   const { data: session } = useSession();
   const rol = session?.user?.role;
+  const usuarioId = session?.user?.id;
   const esAdmin = rol === 'ADMIN' || rol === 'SUPER_ADMIN';
   const push = useNotificacionesPush(esAdmin);
   const [sistema, setSistema] = useState<'ios' | 'android' | null>(null);
@@ -57,6 +59,7 @@ export function CartelApp() {
     window.addEventListener('appinstalled', instalada);
     return () => { window.removeEventListener('parking-install-ready', mirar); window.removeEventListener('appinstalled', instalada); };
   }, []);
+  useEffect(() => { if (usuarioId) void anotarApertura(usuarioId); }, [usuarioId]);
   useEffect(() => {
     if (rol && (!esAdmin || push.clave)) void sincronizarPush(esAdmin, push.clave);
   }, [rol, esAdmin, push.clave]);

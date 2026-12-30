@@ -88,6 +88,9 @@ import { Borrado, BorradoDialog } from "../../components/borrado-dialog";
 import { ActividadDeEmpresa, cuandoFue, describirActividad } from "./actividad-empresa";
 import { PlanDeEmpresa } from "./plan-empresa";
 import { PatentesPlayas } from "./patentes-playas";
+import { DispositivosUsuario, resumenDispositivos } from "./dispositivos-usuario";
+import { dispositivosDeEmpresaAction } from "@/actions/notificaciones/notificaciones.action";
+import type { DispositivosDeUsuario } from "@/types/dispositivos.type";
 import { CambioModalidad, ModalidadPlayaDialog } from "./modalidad-playa-dialog";
 import { esGratuita, esSoloInquilinos, NOMBRE_MODALIDAD, normalizarModalidad } from "@/lib/modalidad";
 import { Segmento } from "@/components/ui/segmento";
@@ -132,6 +135,8 @@ export function EmpresaDetalle({ empresaId }: { empresaId: string }) {
   const [detalle, setDetalle] = useState<MetricsDetalle | null>(null);
   const [eliminacion, setEliminacion] = useState<ResumenEliminacion | null>(null);
   const [actividad, setActividad] = useState<ActividadEmpresa[]>([]);
+  // Quién tiene las notificaciones y la app en el celular. null: sin cargar o no se pudo.
+  const [dispositivos, setDispositivos] = useState<Map<string, DispositivosDeUsuario> | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>(pedida && TABS.includes(pedida) ? pedida : "resumen");
   const [playaSel, setPlayaSel] = useState("todas");
@@ -168,6 +173,17 @@ export function EmpresaDetalle({ empresaId }: { empresaId: string }) {
   useEffect(() => {
     void refrescar();
   }, [refrescar]);
+
+  useEffect(() => {
+    if (tab !== "usuarios") return;
+    let vigente = true;
+    void dispositivosDeEmpresaAction(empresaId).then((d) => {
+      if (vigente) setDispositivos(d && new Map(d.map((f) => [f.usuarioId, f])));
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [tab, empresaId]);
 
   const clave = `actividad-vista:${empresaId}`;
   useEffect(() => {
@@ -1249,6 +1265,9 @@ export function EmpresaDetalle({ empresaId }: { empresaId: string }) {
                   ""
                 )}
               </p>
+              {dispositivos && empresa.usuarios.length > 0 && (
+                <p className="mt-0.5 text-[13px] text-muted-foreground">{resumenDispositivos(empresa.usuarios, dispositivos)}</p>
+              )}
             </div>
             <button type="button" className={`${botonPrimario} h-10`} onClick={() => setEditor({ tipo: "usuario", empresa })}>
               <Plus className="size-[15px]" />
@@ -1261,16 +1280,17 @@ export function EmpresaDetalle({ empresaId }: { empresaId: string }) {
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <div role="table" aria-label="Usuarios de la empresa" className="min-w-[1020px]">
+              <div role="table" aria-label="Usuarios de la empresa" className="min-w-[1130px]">
                 <div
                   role="row"
-                  className="grid h-[42px] grid-cols-[minmax(0,1fr)_130px_minmax(0,1fr)_120px_290px] items-center gap-3 bg-[#12110E] px-5 text-[12px] font-medium"
+                  className="grid h-[42px] grid-cols-[minmax(0,1.2fr)_84px_minmax(0,1fr)_100px_210px_290px] items-center gap-3 bg-[#12110E] px-5 text-[12px] font-medium"
                   style={{ color: EJE }}
                 >
                   <span role="columnheader">Usuario</span>
                   <span role="columnheader">Rol</span>
                   <span role="columnheader">Playas</span>
                   <span role="columnheader">Último acceso</span>
+                  <span role="columnheader">Notificaciones y app</span>
                   <span role="columnheader" className="sr-only">
                     Acciones
                   </span>
@@ -1282,7 +1302,7 @@ export function EmpresaDetalle({ empresaId }: { empresaId: string }) {
                     <div
                       key={u.id}
                       role="row"
-                      className="grid min-h-[62px] grid-cols-[minmax(0,1fr)_130px_minmax(0,1fr)_120px_290px] items-center gap-3 border-t border-[#211F1B] px-5 py-2 text-[13.5px] transition-colors hover:bg-[#1B1915]"
+                      className="grid min-h-[62px] grid-cols-[minmax(0,1.2fr)_84px_minmax(0,1fr)_100px_210px_290px] items-center gap-3 border-t border-[#211F1B] px-5 py-2 text-[13.5px] transition-colors hover:bg-[#1B1915]"
                     >
                       <span role="cell" className="flex min-w-0 items-center gap-3">
                         <span
@@ -1339,6 +1359,13 @@ export function EmpresaDetalle({ empresaId }: { empresaId: string }) {
                         title={u.lastAccessAt ? new Date(u.lastAccessAt).toLocaleString("es-AR") : undefined}
                       >
                         {u.lastAccessAt ? haceCuanto(u.lastAccessAt) : "Sin registro"}
+                      </span>
+                      <span role="cell">
+                        {dispositivos ? (
+                          <DispositivosUsuario datos={dispositivos.get(u.id)} admin={admin} />
+                        ) : (
+                          <span style={{ color: EJE }}>—</span>
+                        )}
                       </span>
                       <span role="cell" className="flex justify-end gap-1.5">
                         <button

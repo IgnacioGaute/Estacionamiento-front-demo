@@ -3,14 +3,14 @@
 // ya instalada o en la computadora, activar notificaciones, solo para la administración.
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { CartelApp } from './cartel-app';
-import { clavePushAction, registrarDispositivoAction } from '@/actions/notificaciones/notificaciones.action';
+import { anotarAperturaAction, clavePushAction, registrarDispositivoAction } from '@/actions/notificaciones/notificaciones.action';
 import { setInstallPrompt, type InstallPrompt } from '@/lib/pwa-install';
 
 let rol = 'USER';
 jest.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 'u1', role: rol } } }) }));
 jest.mock('@/lib/toast', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('@/actions/notificaciones/notificaciones.action', () => ({
-  clavePushAction: jest.fn(async () => 'QUJD'), registrarDispositivoAction: jest.fn(async () => ({ ok: true })), quitarDispositivoAction: jest.fn(async () => ({ ok: true })),
+  anotarAperturaAction: jest.fn(async () => true), clavePushAction: jest.fn(async () => 'QUJD'), registrarDispositivoAction: jest.fn(async () => ({ ok: true })), quitarDispositivoAction: jest.fn(async () => ({ ok: true })),
 }));
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1';
@@ -69,6 +69,22 @@ test('instalada: el administrador activa las notificaciones; el operador no ve n
   expect(registrarDispositivoAction).toHaveBeenCalledWith({ endpoint: suscripcion.endpoint, keys: { p256dh: 'p', auth: 'a' } });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(screen.queryByRole('region')).toBeNull();
+});
+
+test('anota una vez por día desde dónde se abrió, y de nuevo si pasa a usar el ícono', async () => {
+  equipo(IPHONE, { push: false });
+  await mostrar();
+  await mostrar();
+  expect(anotarAperturaAction).toHaveBeenCalledTimes(1);
+  expect(anotarAperturaAction).toHaveBeenLastCalledWith({ sistema: 'ios', instalada: false });
+  equipo(IPHONE, { instalada: true, push: false });
+  jest.mocked(anotarAperturaAction).mockResolvedValueOnce(false);
+  await mostrar();
+  await mostrar();
+  await mostrar();
+  // La que no se pudo guardar se reintenta; después, ya no.
+  expect(anotarAperturaAction).toHaveBeenCalledTimes(3);
+  expect(anotarAperturaAction).toHaveBeenLastCalledWith({ sistema: 'ios', instalada: true });
 });
 
 test('en la computadora no ofrece instalar, y si entra un operador corta las del administrador anterior', async () => {
